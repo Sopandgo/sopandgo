@@ -322,6 +322,25 @@ A searchable single-select field for long lists — the audit-log filters for ev
 
 **Don't**: copy-paste the three current audit-log implementations; replace all three with this one component.
 
+### Editor toolbar
+
+The formatting toolbar on the draft editor's markdown textarea (`MarkdownToolbar.svelte`). It writes markdown for people who don't know the syntax; the text stays visible and stays the source of truth.
+
+**Anatomy**: a strip on `base-200` directly above the textarea. They share one border (`border-base-content/20`, the textarea's own colour): the strip has the top radius (`radius-field`) and no bottom border, the textarea loses its top radius. Buttons are `btn btn-ghost btn-sm btn-square` with a 16px Lucide icon, an `aria-label`, and a `title` that names the shortcut ("Bold (Ctrl+B)", "⌘B" on Apple devices, the local word for Ctrl, such as "Strg"). Groups are split by a 1px `base-300` rule. Menus (Heading, More) are `menu` lists on `base-100` with a `base-300` border, `radius-box` and `shadow-overlay`. A status line under the textarea holds the draft-check summary and, from `sm`, the shortcut hint in `kbd kbd-xs`.
+
+**Groups**, in writing order:
+1. **Heading** menu with words, each shown at its size: Section, Subsection, Minor heading, Normal text. No "H2", and no `#` title heading, because the page already shows the SOP title.
+2. Bold, Italic, Strikethrough.
+3. Bulleted list, Numbered list, Checklist, Quote or note, Decrease indent, Increase indent.
+4. Link, Image, Table (they open dialogs once those exist).
+5. Code, Divider.
+
+**Keyboard**: `role="toolbar"` with an `aria-label` and `aria-controls` pointing at the textarea. Roving tabindex: one Tab stop, Left and Right arrows (and Home, End) move between buttons. Menu buttons have `aria-haspopup="menu"` and `aria-expanded`; Down arrow opens, Up and Down move, Escape closes and returns focus to the button. After every action focus goes back to the textarea with the new selection. Tab is never taken inside the textarea (no keyboard trap); indent is Ctrl+] / Ctrl+[ or the toolbar.
+
+**Phone** (below `sm`): only Heading, Bold, the three lists, Image and Table stay, as icons, and the rest moves into a "More formatting" menu at the end. The strip never wraps on a phone; from `sm` it may wrap onto a second row above the text, never over it.
+
+**Don't**: use "H2", "GFM" or "Markdown" as button labels; add a button that writes raw HTML; use `btn-circle` or a filled button in the strip.
+
 ## Implementing in the app (daisyUI 5)
 
 Replace both `@plugin "daisyui"` lines in `frontend/src/routes/layout.css` with:

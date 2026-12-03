@@ -2,7 +2,7 @@
     import type { Check, CheckFixKind } from '#lib/markdown/checks.js';
     import { ChevronDownIcon, CircleCheckIcon, CircleXIcon, TriangleAlertIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
-    import { tick } from 'svelte';
+    import { tick, type Snippet } from 'svelte';
 
     /*
      * Draft checks under the editor (docs/dev/architecture.md → Draft editor and preview).
@@ -13,12 +13,15 @@
         checks,
         expanded = $bindable(false),
         onGoTo,
-        onFix
+        onFix,
+        trailing
     }: {
         checks: Check[];
         expanded?: boolean;
         onGoTo: (check: Check) => void;
         onFix: (check: Check) => void;
+        /** More of the status line, at its end and outside the live region (the shortcut hint). */
+        trailing?: Snippet;
     } = $props();
 
     const listId = $props.id();
@@ -101,38 +104,43 @@
     };
 </script>
 
-<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" aria-live="polite">
-    {#if checks.length === 0}
-        <span class="inline-flex items-center gap-1 text-base-content/70">
-            <CircleCheckIcon class="size-4" aria-hidden="true" />
-            {m.editor_checks_none()}
-        </span>
-    {:else}
-        {#if blocking.length > 0}
-            <button
-                type="button"
-                class="btn btn-ghost btn-xs gap-1 text-error"
-                aria-expanded={expanded}
-                aria-controls={listId}
-                onclick={() => (expanded = !expanded)}
-            >
-                <CircleXIcon class="size-4" aria-hidden="true" />
-                {m.editor_checks_summary_blocking({ count: blocking.length })}
-            </button>
+<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
+        {#if checks.length === 0}
+            <span class="inline-flex items-center gap-1 text-base-content/70">
+                <CircleCheckIcon class="size-4" aria-hidden="true" />
+                {m.editor_checks_none()}
+            </span>
+        {:else}
+            {#if blocking.length > 0}
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-xs gap-1 text-error"
+                    aria-expanded={expanded}
+                    aria-controls={listId}
+                    onclick={() => (expanded = !expanded)}
+                >
+                    <CircleXIcon class="size-4" aria-hidden="true" />
+                    {m.editor_checks_summary_blocking({ count: blocking.length })}
+                </button>
+            {/if}
+            {#if warnings.length > 0}
+                <button
+                    type="button"
+                    class="btn btn-ghost btn-xs gap-1 text-warning"
+                    aria-expanded={expanded}
+                    aria-controls={listId}
+                    onclick={() => (expanded = !expanded)}
+                >
+                    <TriangleAlertIcon class="size-4" aria-hidden="true" />
+                    {m.editor_checks_summary_warnings({ count: warnings.length })}
+                </button>
+            {/if}
+            <ChevronDownIcon class="size-4 text-base-content/70 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
         {/if}
-        {#if warnings.length > 0}
-            <button
-                type="button"
-                class="btn btn-ghost btn-xs gap-1 text-warning"
-                aria-expanded={expanded}
-                aria-controls={listId}
-                onclick={() => (expanded = !expanded)}
-            >
-                <TriangleAlertIcon class="size-4" aria-hidden="true" />
-                {m.editor_checks_summary_warnings({ count: warnings.length })}
-            </button>
-        {/if}
-        <ChevronDownIcon class="size-4 text-base-content/70 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
+    </div>
+    {#if trailing}
+        <div class="ml-auto">{@render trailing()}</div>
     {/if}
 </div>
 

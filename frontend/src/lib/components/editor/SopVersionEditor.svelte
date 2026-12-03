@@ -6,6 +6,8 @@
     import { tick } from 'svelte';
     import MarkdownRenderer from '#lib/components/MarkdownRenderer.svelte';
     import DraftChecks from '#lib/components/editor/DraftChecks.svelte';
+    import EditorShortcutHint from '#lib/components/editor/EditorShortcutHint.svelte';
+    import MarkdownToolbar from '#lib/components/editor/MarkdownToolbar.svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
     import { checkDraft, lineStartOffset, type Check, type CheckDraftOptions } from '#lib/markdown/checks.js';
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
@@ -274,27 +276,31 @@
                     aria-labelledby="sop-editor-tab-edit"
                     id="sop-editor-panel-edit"
                 >
-                    <textarea 
+                    <MarkdownToolbar {textarea} controls="content" />
+                    <textarea
                         bind:this={textarea}
                         id="content"
-                        name="content" 
+                        name="content"
+                        aria-label={m.editor_document()}
                         bind:value={content}
-                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed" 
+                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none"
                         placeholder={m.editor_placeholder()}
                         required
                     ></textarea>
-                    
-                    <div class="pt-2 flex flex-col gap-1">
-                        <span class="text-xs text-base-content/70">
-                            {m.editor_asset_hint()} <code>![Alt Text](assets/filename.png)</code>
-                        </span>
+
+                    <!-- Status line: draft-check summary, then the shortcut hint at its end. -->
+                    <div class="pt-2">
                         <DraftChecks
                             bind:this={draftChecks}
                             {checks}
                             bind:expanded={checksExpanded}
                             onGoTo={goToLine}
                             onFix={applyFix}
-                        />
+                        >
+                            {#snippet trailing()}
+                                <EditorShortcutHint />
+                            {/snippet}
+                        </DraftChecks>
                     </div>
                 </div>
 

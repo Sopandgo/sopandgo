@@ -76,6 +76,22 @@ describe('applyEdit', () => {
         expect([el.selectionStart, el.selectionEnd]).toEqual([5, 5]);
     });
 
+    it('never types into another field when the textarea cannot take focus', () => {
+        const other = document.createElement('input');
+        document.body.append(other);
+        other.focus();
+        const el = textarea('one');
+        // A hidden textarea (Preview tab) refuses focus.
+        el.focus = () => {};
+        const exec = mockExecCommand(() => true);
+
+        applyEdit(el, { from: 0, to: 0, insert: '- ', selectStart: 5, selectEnd: 5 });
+
+        expect(exec).not.toHaveBeenCalled();
+        expect(other.value).toBe('');
+        expect(el.value).toBe('- one');
+    });
+
     it('only moves the selection when the edit changes nothing', () => {
         const el = textarea('- one');
         const exec = mockExecCommand();

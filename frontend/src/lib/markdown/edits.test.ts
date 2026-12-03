@@ -262,6 +262,18 @@ describe('insertBlock', () => {
         const s = state('Intro\r\n\r\n|\r\n\r\nOutro');
         expect(apply(s, insertBlock(s, 'BLOCK')).text).toBe('Intro\r\n\r\nBLOCK\r\n\r\nOutro');
     });
+
+    it('can select a placeholder inside the block instead of moving past it', () => {
+        const s = state('Intro\n|\nOutro');
+        const e = insertBlock(s, '![Caption](assets/filename.png)', [18, 30]);
+        expect(show(apply(s, e))).toBe('Intro\n\n![Caption](assets/[filename.png])\n\nOutro');
+    });
+
+    it('measures the placeholder from the block without its leading blank lines', () => {
+        const s = state('|');
+        const e = insertBlock(s, '\n\n| A |\n| --- |', [2, 3]);
+        expect(show(apply(s, e))).toBe('| [A] |\n| --- |\n\n');
+    });
 });
 
 describe('continueList', () => {

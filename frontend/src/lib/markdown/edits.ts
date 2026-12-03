@@ -366,9 +366,11 @@ function breaksToBlankLine(have: number): string {
  * Replaces the selection with a block (a table, an image, a code block) set
  * off by one blank line before and after. Blank lines that are already there
  * count, so none are added twice. The caret ends up after the blank line that
- * follows the block.
+ * follows the block, or, with `select`, on that span of the block (offsets in
+ * the block as written, after its leading blank lines), such as a placeholder
+ * to type over.
  */
-export function insertBlock(s: TextState, block: string): Edit {
+export function insertBlock(s: TextState, block: string, select?: [number, number]): Edit {
     const { text } = s;
     let { start: from, end: to } = ordered(s);
     while (from > 0 && (text[from - 1] === ' ' || text[from - 1] === '\t')) from--;
@@ -390,7 +392,12 @@ export function insertBlock(s: TextState, block: string): Edit {
         if (following[caret] === '\n') breaks++;
     }
     const insert = lead + body + trail;
-    const pos = from + lead.length + body.length + caret;
+    const bodyStart = from + lead.length;
+    if (select) {
+        const clamp = (n: number) => bodyStart + Math.max(0, Math.min(body.length, n));
+        return makeEdit(text, from, to, insert, clamp(select[0]), clamp(select[1]));
+    }
+    const pos = bodyStart + body.length + caret;
     return makeEdit(text, from, to, insert, pos, pos);
 }
 
