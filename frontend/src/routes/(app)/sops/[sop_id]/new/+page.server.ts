@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import * as m from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 import type { SOPAsset } from '#lib/sdk/types.js';
+import { loadDraftBase } from '#lib/server/draftBase.js';
 import {
 	messageForAssetUploadFailure,
 	messageForPublishFailure
@@ -12,18 +13,23 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     // An archived SOP takes no new versions; its page says why
     if (sop.archive) throw redirect(303, `/sops/${sop.id}`);
     
-    let assets: SOPAsset[] = [];
-    try {
-        // Fetch assets specifically for this SOP container
-        assets = await locals.api.assets.list(sop.id);
-    } catch (e) {
-        console.error("Failed to load assets:", e);
-        assets = [];
-    }
+    const loadAssets = async (): Promise<SOPAsset[]> => {
+        try {
+            // Fetch assets specifically for this SOP container
+            return await locals.api.assets.list(sop.id);
+        } catch (e) {
+            console.error("Failed to load assets:", e);
+            return [];
+        }
+    };
 
-    return { 
+    // A new draft opens with the current version's text (docs/dev/architecture.md)
+    const [assets, draft] = await Promise.all([loadAssets(), loadDraftBase(locals.api, sop)]);
+
+    return {
         sop,
-        assets 
+        assets,
+        ...draft
     };
 };
 

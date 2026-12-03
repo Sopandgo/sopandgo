@@ -1,6 +1,7 @@
 import { Lexer, type Token, type Tokens } from 'marked';
 import type { SOPAsset } from '#lib/sdk/types.js';
 import { checkLinkTarget } from './links';
+import { parseTable, splitRow } from './tables';
 
 /*
  * Draft checks: problems in a draft's Markdown, by line, before Publish.
@@ -331,12 +332,16 @@ class TokenWalk {
     }
 
     private table(raw: string, at: number): void {
+        const table = parseTable(raw.replace(/\n+$/, ''));
+        // tables.ts reads this table differently from marked: leave it to the preview.
+        if (!table) return;
+        const header = table.header.length;
+        // The model pads short rows, so each row is counted as written.
         const lines = raw.split('\n');
-        const header = tableCellCount(lines[0]);
         // Line 1 is the delimiter row; data rows follow until the table ends.
         for (let i = 2; i < lines.length; i++) {
             if (lines[i].trim() === '') continue;
-            const cells = tableCellCount(lines[i]);
+            const cells = splitRow(lines[i]).length;
             if (cells === header) continue;
             this.add(
                 {
@@ -365,23 +370,6 @@ function children(node: Node): Node[] {
     if (token.type === 'list') return token.items ?? [];
     if (token.type === 'table') return [...(token.header ?? []), ...(token.rows ?? []).flat()];
     return token.tokens ?? [];
-}
-
-/*
- * Cells in one GFM table row, counted the way the row is written: leading and
- * trailing pipes are optional, `\|` is a literal pipe. (The table model in
- * tables.ts can take this over.)
- */
-export function tableCellCount(line: string): number {
-    let row = line.trim();
-    if (row.startsWith('|')) row = row.slice(1);
-    if (row.endsWith('|') && !row.endsWith('\\|')) row = row.slice(0, -1);
-    let cells = 1;
-    for (let i = 0; i < row.length; i++) {
-        if (row[i] === '\\') i++;
-        else if (row[i] === '|') cells++;
-    }
-    return cells;
 }
 
 /** Offset of the `index`-th line after `at` in `source`. */
