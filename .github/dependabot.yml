@@ -8,6 +8,11 @@ updates:
       time: "07:00"
       timezone: "Europe/Vienna"
     open-pull-requests-limit: 5
+    ignore:
+      # SvelteKit and svelte-check do not accept TypeScript 7 as `typescript` yet.
+      # TypeScript 7 is installed beside it as `@typescript/native`.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
