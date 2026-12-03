@@ -199,7 +199,11 @@ The route **`/dashboard`** is the default post-login destination in the SvelteKi
 The route **`/sops/[sop_id]/new`** composes:
 
 * **`SopVersionEditor`** — publish form, required change summary, markdown textarea, and a **Preview** tab.
-* **`SopEditorAssetSidebar`** — **Import from Word** (`.docx` → markdown, when the draft is empty), asset list, and upload.
+* **`SopEditorAssetSidebar`** — **Import from Word** (`.docx` → markdown), asset list, and upload. On an empty draft the import fills it directly; on a draft with text the button reads **Replace with Word document…**, converts the file, and asks through `ConfirmDialog` before replacing the whole draft.
+
+**Where the draft starts.** The loader (`#lib/server/draftBase.ts`, next to `assets.list`) fetches the text of the SOP's published version with `sops.getVersionSummary`, or of the newest version when nothing is published, and the textarea opens with it byte for byte. A small fix then shows up as a small change in the Changes view. Assets belong to the SOP, so `assets/…` references keep working. A line under the change summary names the source ("Based on version 3 (published)"). When a newer unpublished version exists (draft, release candidate, or rejected), its text is loaded too and one notice offers **Start from version 4 instead**, asking first if the person has already typed. An SOP with no versions opens empty. If the fetch fails, the loader logs it and the editor opens empty with a warning; the page never fails over it. After a failed publish, the person's submitted text wins and the base is not loaded over it; the loader re-runs after an upload, but the page sets the draft from it only once.
+
+Replacing the whole draft (switching versions, Word import) goes through `#lib/markdown/replaceDraft.ts`, which uses `execCommand('insertText')` over the full range so Ctrl+Z undoes it, and falls back to `setRangeText` plus an `input` event.
 
 Draft markdown is **`bindable`** from the page into **both** components so Word import and the textarea always share one source of truth. Submitting the editor creates a **draft** version (`createVersion`); promote and approve on the version page complete publishing.
 
