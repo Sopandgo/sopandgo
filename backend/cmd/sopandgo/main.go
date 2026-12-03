@@ -2,17 +2,20 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
 	"strings"
 	"time"
 
+	"github.com/sopandgo/sopandgo/backend/internal/anchor"
 	"github.com/sopandgo/sopandgo/backend/internal/api"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
+	"github.com/sopandgo/sopandgo/backend/internal/errreport"
 	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
@@ -63,6 +66,14 @@ func main() {
 	if err := backup.ApplyCarriedS3Settings(store.DB, dataDir); err != nil {
 		log.Fatalf("failed to keep S3 backup settings across restore: %v", err)
 	}
+	// Likewise this instance's audit anchoring settings.
+	if err := anchor.ApplyCarriedSettings(store.DB, dataDir); err != nil {
+		log.Fatalf("failed to keep audit anchoring settings across restore: %v", err)
+	}
+	// And this instance's error reporting settings: the DSN names its project.
+	if err := errreport.ApplyCarriedSettings(store.DB, dataDir); err != nil {
+		log.Fatalf("failed to keep error reporting settings across restore: %v", err)
+	}
 
 	// 3. Initialize Core Services (Dependency Injection)
 
@@ -82,6 +93,13 @@ func main() {
 		`{"status": "ready"}`,
 	); err != nil {
 		log.Printf("audit write failed for system startup: %v", err)
+	}
+
+	// A restore applied at this start replaced the audit chain: record both
+	// chain tips so the integrity scan can explain anchors taken before it.
+	restoreRecord, err := backup.RecordRestoreInAudit(dataDir, auditLogger)
+	if err != nil {
+		log.Fatalf("failed to record the backup restore in the audit log: %v", err)
 	}
 
 	// Mail, integration, S3, and 2FA secrets live in SQLite, encrypted with SECRET_ENCRYPTION_KEY.
@@ -168,7 +186,7 @@ func main() {
 
 	// Scheduled S3 backups: configured under Settings → Backup, applied without a restart.
 	s3Settings := backup.NewS3SettingsStore(store.DB, encKey)
-	s3Scheduler := backup.NewS3Scheduler(backupService, auditLogger)
+	s3Scheduler := backup.NewS3Scheduler(backupService, s3Settings, s3Settings.OpenObjectStore, auditLogger)
 	s3Scheduler.SetOnFailure(func(c context.Context, failErr error) {
 		notifyService.Dispatch(c, notify.Event{
 			Type:    notify.EventBackupS3Failed,
@@ -176,13 +194,62 @@ func main() {
 			Message: failErr.Error(),
 		})
 	})
-	if s3Cfg, err := s3Settings.LoadConfig(); err != nil {
-		log.Printf("WARNING: S3 backups stay off until the settings are saved again: %v", err)
-	} else if err := s3Scheduler.Configure(ctx, s3Cfg); err != nil {
+	if s3Cfg, err := s3Scheduler.LoadSaved(); err != nil {
 		log.Printf("WARNING: S3 backups stay off until the settings are saved again: %v", err)
 	} else if s3Cfg.Enabled {
 		log.Printf("S3 automatic backups enabled: bucket=%s key_prefix=%s interval=%s",
 			s3Cfg.Bucket, s3Scheduler.Status().KeyPrefix, s3Cfg.Interval)
+	}
+
+	backupService.AddStageHook(anchor.WriteCarryOver)
+	backupService.AddStageHook(errreport.WriteCarryOver)
+
+	// Error reporting to Sentry or GlitchTip: configured under Settings →
+	// Error reporting, applied without a restart. Off until an admin saves it.
+	errorReporting, err := errreport.NewService(store.DB, errreport.Options{Release: appVersion})
+	if err != nil {
+		log.Fatalf("failed to load error reporting settings: %v", err)
+	}
+	if cfg := errorReporting.PublicConfig(); cfg.Enabled {
+		host, _ := errreport.DSNTarget(cfg.DSN)
+		log.Printf("error reporting enabled: host=%s environment=%s browser=%t", host, cfg.Environment, cfg.Browser)
+	}
+
+	// External anchoring of the audit chain: configured under Settings → Backup.
+	anchorService := anchor.NewService(anchor.NewStore(store.DB, encKey), auditLogger, s3Settings.OpenObjectStore, nil)
+	anchorService.SetOnFailure(func(c context.Context, failErr error) {
+		notifyService.Dispatch(c, notify.Event{
+			Type:    notify.EventAuditAnchorFailed,
+			Title:   i18n.T(i18n.ReadDefaultLocale(store.DB), "notify.anchor_failed.title", nil),
+			Message: failErr.Error(),
+		})
+	})
+	anchorService.SetOnChange(func(c context.Context, n anchor.Notice) {
+		notifyService.Dispatch(c, notify.Event{
+			Type:    notify.EventAuditAnchoringChanged,
+			Title:   i18n.T(i18n.ReadDefaultLocale(store.DB), "notify.anchoring_changed.title", nil),
+			Message: n.Message,
+			Extra:   map[string]any{"audit_event": n.Event},
+		})
+	})
+	if err := anchorService.Load(); err != nil {
+		log.Printf("WARNING: audit anchoring stays off until its settings are saved again: %v", err)
+	} else if st, _ := anchorService.Status(); st.Enabled {
+		log.Printf("audit anchoring enabled: tsa=%s interval=%s", st.TSAURL, st.Interval)
+	}
+	if restoreRecord != nil {
+		locale := i18n.ReadDefaultLocale(store.DB)
+		notifyService.Dispatch(ctx, notify.Event{
+			Type:  notify.EventBackupRestored,
+			Title: i18n.T(locale, "notify.backup_restored.title", nil),
+			Message: i18n.T(locale, "notify.backup_restored.message", map[string]string{
+				"archive_tip": fmt.Sprintf("%d", restoreRecord.ArchiveTipID),
+				"old_tip":     fmt.Sprintf("%d", restoreRecord.OldTipID),
+			}),
+			Extra: map[string]any{"restore": restoreRecord},
+		})
+		// Anchor the restored chain right away.
+		anchorService.TriggerSoon()
 	}
 
 	// Branding: the organization's name also fills {app_name} in emails and notifications.
@@ -206,14 +273,25 @@ func main() {
 	}
 
 	// 2. Create Config Struct
+	// DEMO_MODE=true (any case) turns this instance into a read-only public demo.
+	// The seeder refuses to start it on a data directory that holds real data.
+	demoMode := strings.EqualFold(strings.TrimSpace(os.Getenv("DEMO_MODE")), "true")
+	if demoMode {
+		log.Println("DEMO_MODE is on: the API refuses writes, password sign-in and the admin area; mail and notifications are off")
+	}
+
 	config := api.Config{
-		Origin: origin,
+		Origin:   origin,
+		DemoMode: demoMode,
 	}
 
 	apiServer := api.New(config, auditLogger, authService, sopService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
+	apiServer.SetAuditAnchoring(anchorService)
+	apiServer.SetErrorReporting(errorReporting)
 	log.Println("backend initialized successfully")
 
-	s3Scheduler.Start(ctx)
+	go s3Scheduler.Start(ctx)
+	go anchorService.Start(ctx)
 
 	// Run the HTTP server in a separate goroutine so it doesn't block the main thread.
 	// This allows the main thread to listen for the shutdown signal below.
@@ -233,5 +311,7 @@ func main() {
 
 	// Optional: Give background tasks a moment to finish current work.
 	time.Sleep(500 * time.Millisecond)
+	// Send any queued error events (waits up to 2 seconds).
+	errorReporting.Close()
 	log.Println("Goodbye.")
 }

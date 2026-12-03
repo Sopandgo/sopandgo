@@ -63,6 +63,8 @@ const (
 	EventNotificationSent             = "notification_sent"
 	EventNotificationFailed           = "notification_failed"
 	EventIntegrationSettingsUpdated   = "integration_settings_updated"
+	EventErrorReportingUpdated        = "error_reporting_settings_updated"
+	EventErrorReportingTestSent       = "error_reporting_test_sent"
 	EventTwoFactorEnabled             = "two_factor_enabled"
 	EventTwoFactorDisabled            = "two_factor_disabled"
 	EventTwoFactorReset               = "two_factor_reset"
@@ -75,6 +77,14 @@ const (
 	EventBrandingLogoUpdated          = "branding_logo_updated"
 	EventBrandingLogoRemoved          = "branding_logo_removed"
 	EventBrandingReset                = "branding_reset"
+	EventAuditAnchored                = "audit_anchored"
+	EventAuditAnchorFailed            = "audit_anchor_failed"
+	EventAuditAnchoringEnabled        = "audit_anchoring_enabled"
+	EventAuditAnchoringDisabled       = "audit_anchoring_disabled"
+	EventAuditAnchoringUpdated        = "audit_anchoring_settings_updated"
+	EventIntegrityBaseline            = "integrity_baseline"
+	EventBackupRestored               = "backup_restored"
+	EventAuditEvidenceExported        = "audit_evidence_exported"
 )
 
 var knownEventTypes = map[string]struct{}{
@@ -125,6 +135,8 @@ var knownEventTypes = map[string]struct{}{
 	EventNotificationSent:             {},
 	EventNotificationFailed:           {},
 	EventIntegrationSettingsUpdated:   {},
+	EventErrorReportingUpdated:        {},
+	EventErrorReportingTestSent:       {},
 	EventTwoFactorEnabled:             {},
 	EventTwoFactorDisabled:            {},
 	EventTwoFactorReset:               {},
@@ -137,6 +149,14 @@ var knownEventTypes = map[string]struct{}{
 	EventBrandingLogoUpdated:          {},
 	EventBrandingLogoRemoved:          {},
 	EventBrandingReset:                {},
+	EventAuditAnchored:                {},
+	EventAuditAnchorFailed:            {},
+	EventAuditAnchoringEnabled:        {},
+	EventAuditAnchoringDisabled:       {},
+	EventAuditAnchoringUpdated:        {},
+	EventIntegrityBaseline:            {},
+	EventBackupRestored:               {},
+	EventAuditEvidenceExported:        {},
 }
 
 var knownEntityTypes = map[string]struct{}{

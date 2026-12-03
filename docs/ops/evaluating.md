@@ -26,7 +26,7 @@ Edit `.env` and set at least:
 
 - **`ORIGIN`** — must match the URL you open in the browser (default `http://localhost:8087`)
 - **`SECRET_ENCRYPTION_KEY`** — 32-byte AES key as base64 or hex (`openssl rand -base64 32`)
-- Leave **`SEED_DEMO_DATA=true`** (the default) so the first boot inserts demo users and sample SOPs
+- Set **`SEED_DEMO_DATA=true`** in `.env` before the first boot, so it inserts demo users and sample SOPs. The default is `false`.
 
 3. Start the stack. This pulls the published image. You do not set a version, check out a tag, or build from source.
 
@@ -46,7 +46,7 @@ docker compose up -d
 | Demo QA Officer | `qa@demo.local` / `12345` | Approver | Review / publish path |
 | Demo Research Assistant | `researcher@demo.local` / `12345` | Viewer | Reading and acknowledgments |
 
-The three demo accounts ship with profile pictures; the bootstrap admin does not. Demo accounts are for local exploration only. For a real lab, set **`SEED_DEMO_DATA=false`** in `.env` **before** the first boot so demo users and the sample SOPs are not inserted. Changing the flag later does not remove data already seeded.
+The three demo accounts ship with profile pictures; the bootstrap admin does not. Demo accounts are for local exploration only. A real lab leaves `SEED_DEMO_DATA` at its default, `false`. Changing the flag later does not remove data already seeded.
 
 ## What the demo data contains
 
@@ -66,25 +66,28 @@ Six short sample SOPs, each tagged *Demo* plus topic tags (*Molecular Biology*, 
 1. Sign in as **`researcher@demo.local`** (or change the admin password, then explore as admin).
 2. Open the **home dashboard** — two SOPs wait for a signature, plus favorites and recently published versions.
 3. Browse the **library** (`/sops`), filter by a tag, and open a seeded SOP. On *Chemical Spill Response*, compare v1 with v2.
-4. Open a published version: read the Markdown, check acknowledgments / training coverage if your role allows it.
+4. Open a published version: read the Markdown, and check acknowledgments if your role allows it.
 5. Sign in as **`manager@demo.local`** and continue the *Bacterial Glycerol Stock Preparation* **draft** (Word import is available in the editor when you want to try it).
 6. Sign in as **`qa@demo.local`** (or admin) and approve the waiting *Autoclave Operation* release candidate. The researcher then has a new SOP version to sign.
-7. As **admin**, skim **Settings** (language, email, optional Slack / Gotify / webhook integrations, and **Backup** — export a `.zip` once so you know the path works), **Audit**, and **Integrity** (run the system check once; it re-hashes every file and verifies the audit chain).
+7. As **admin**, skim **Settings** (language, the required second factor, email, branding, optional Slack / Gotify / webhook integrations, optional error reporting to Sentry or GlitchTip, and **Backup** — export a `.zip` once so you know the path works), **Audit**, and **Integrity** (run the system check once; it re-hashes every file and verifies the audit chain).
 
 You do not need real SMTP for a first look: with no email transport switched on, inviting another user gives you a **manual link** to share.
 
-To try two-factor authentication, set `SECRET_ENCRYPTION_KEY` in `.env` and restart, then set it up under **Account settings** with any authenticator app. As admin, keep the recovery codes; if you lock yourself out of a trial anyway, run `docker compose exec SOPandGO ./sopandgo recover-admin --email admin`.
+To try audit anchoring, you need an S3 bucket and outbound internet access. A local MinIO works for the bucket: create it with Object Lock enabled, for example `mc mb --with-lock local/sopandgo-trial`. Save it under **Settings → Backup** with the MinIO endpoint and path-style addressing. Then open **Settings → Audit anchoring** and enter a public TSA such as `https://freetsa.org/tsr`. Confirm the certificate fingerprint and choose **Anchor now**. Under **Integrity**, run the check and download the evidence bundle. [Verifying audit anchors](./verifying-anchors.md) shows how to check it with OpenSSL and the bundled script. Only a hash is sent to the TSA, never demo data.
+
+To try two-factor authentication, set `SECRET_ENCRYPTION_KEY` in `.env` and restart, then set it up under **Account settings** with any authenticator app. As admin, keep the recovery codes; if you lock yourself out of a trial anyway, run `docker compose exec sopandgo ./sopandgo recover-admin --email admin`.
 
 Before sign-in, the top bar has a language menu and a light/dark toggle. Supported locales include English, German, French, Spanish, Portuguese, Chinese, Italian, Dutch, Polish, Japanese, Korean, Turkish, Swedish, Czech, and Slovak. The appearance choice stays in the browser until sign-in. After sign-in, the avatar menu at the top right switches appearance (light, dark, or system) and links to **Account settings** (`/profile/settings`), where you can also change your language and set a profile picture (crop, then upload). Admins set the organization language on **Settings**; that language is used for shared notifications and PDF chrome. The seeded sample SOPs stay in the English Markdown they were written in.
 
 ## After the trial
 
 - Tear down with `docker compose down` (add `-v` only if you also want to remove named volumes; the default bind mount `./backend/data` remains on disk until you delete it).
-- For a real deployment, start from a clean data directory with `SEED_DEMO_DATA=false`, set a strong admin password, and follow [deployment.md](./deployment.md) and the README first-week checklist.
+- For a real deployment, start from a clean data directory with `SEED_DEMO_DATA` unset or `false`, set a strong admin password, and follow the [first-week checklist](./deployment.md#first-week-checklist) in [Deployment](./deployment.md).
 
 ## Related docs
 
 - [Deployment](./deployment.md) — environment variables and day-two ops
 - [Security model](../concepts/security-model.md) — auth and invitation assumptions
+- [Verifying audit anchors](./verifying-anchors.md) — checking the audit log against TSA receipts
 - [Versioning and signatures](../concepts/versioning-and-signatures.md) — draft → RC → published
 - [Home dashboard](../concepts/home-dashboard.md) — what the landing page after login shows

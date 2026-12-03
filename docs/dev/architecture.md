@@ -28,7 +28,7 @@ The system is built around these core entities:
 * **Session:** A server-tracked record of an active login (Refresh Token).
 * **Password Reset Token:** A hashed, time-boxed, single-use token used for user invites and password recovery.
 * **Two-factor authentication:** `user_two_factor` holds each user's TOTP secret sealed with `SECRET_ENCRYPTION_KEY`; `two_factor_recovery_codes` (admins only) and `two_factor_email_codes` hold SHA-256 hashes. `app_settings.two_factor_policy` (`none`, `email`, `totp`) is the organization's required second factor. Details in `docs/dev/auth-architecture.md`.
-* **SOP & Version:** An SOP is a logical container; a Version holds append-only Markdown content plus a lifecycle status (`draft` / `rc` / `published` / `rejected` / `superseded`).
+* **SOP & Version:** An SOP is a logical container; a Version holds append-only Markdown content plus a lifecycle status (`draft` / `rc` / `published` / `rejected` / `superseded`). An approver or admin can archive the container. Archiving deletes nothing: the SOP stays readable, becomes read-only, and leaves the default list and signature tracking.
 * **Tag:** Global label attachable to SOP containers; admins can deactivate tags.
 * **SOP favorite:** A private link between a **User** and an **SOP** (`sop_favorites` in SQLite). Used for bookmarks and list ordering; not shared between users.
 * **Asset:** Immutable files (images/PDFs) linked to specific SOPs.
@@ -36,7 +36,8 @@ The system is built around these core entities:
 * **Mail settings:** `smtp_settings` holds provider host, port, username, from-address, and AES-GCM-encrypted password. Resend API key is stored similarly when that transport is selected. `app_settings` holds `mail_mode` (`smtp` or `manual_links`), `mail_transport` (`smtp` or `resend`), and `default_locale` (organization language for shared notifications, test messages, and PDF chrome). The encryption key is supplied only via `SECRET_ENCRYPTION_KEY`; configuration is edited in the admin UI. `users.locale` and `app_settings.default_locale` are plain text with no SQL allow-list, so a new language does not need a migration. Both columns are in SQLite and travel with backups.
 * **Appearance:** `users.theme` is `light`, `dark`, or `system` (the default). Light uses the `sop-light` theme and dark uses `sop-dark` (both defined in `frontend/src/routes/layout.css`; see `docs/design/style-guide.md`). System follows the browser color scheme. The column is plain text with no SQL allow-list and travels with backups. Before sign-in, the navbar can set light or dark in a non-httpOnly `theme` cookie. With no cookie, appearance follows the system color scheme. After sign-in, `users.theme` applies and the cookie is ignored. Signed-in users can switch light, dark, or system from the avatar menu, which posts to the `/profile/settings` `setTheme` action. Account language, appearance, and password live at `/profile/settings`. `/profile` shows account details and training signatures. Profile pictures are uploaded from `/profile/settings` (the browser crops to a square JPEG, then the `uploadAvatar` and `removeAvatar` actions call `POST`/`DELETE /api/auth/me/avatar`); the browser displays them through the SvelteKit proxy `GET /api/users/avatar?user_id=…&size=sm|md&v=…`, which adds the session token and forwards to `GET /api/users/{userID}/avatar`.
 * **Integration settings:** `integration_settings` holds Slack Incoming Webhook URL (encrypted), Gotify URL + token (token encrypted), and generic webhook URL + optional bearer (encrypted), plus per-channel enable flags and event subscriptions. Same encryption key as mail. The `notify` package fans out after lifecycle commits (publish / RC / reject) and for ops alerts (S3 backup failure, failed integrity check, admin break-glass reset).
-* **Backup:** Admin export/validate/staged restore; optional scheduled S3 uploads, configured in the UI and stored in `backup_s3_settings` (secret sealed with `SECRET_ENCRYPTION_KEY`); a staged restore keeps the running instance's S3 settings.
+* **Error reporting:** `error_reporting_settings` holds one row: on/off, the Sentry or GlitchTip DSN (plain text, see ADR 0004), environment, and whether browsers report too. `internal/errreport` owns it and the running Sentry client; saving swaps the client without a restart. Details in `backend/internal/errreport/README.md`.
+* **Backup:** Admin export/validate/staged restore; optional scheduled S3 uploads, configured in the UI and stored in `backup_s3_settings` (secret sealed with `SECRET_ENCRYPTION_KEY`); a staged restore keeps the running instance's S3 settings. Both background jobs, S3 backups and audit anchoring, run through `internal/schedule` (timing, retries with backoff, status, failure audit and notice) and reach the bucket through the `internal/objectstore` port.
 
 ## Routing & Proxy Model
 To simplify the frontend's communication with the backend, we use a Reverse Proxy within the container (Caddy):
@@ -52,11 +53,20 @@ To simplify the frontend's communication with the backend, we use a Reverse Prox
 
 The backend guarantees data consistency through a strict **Concurrency Model**:
 
-* **Mutex Locking:** Each Service (`auth`, `sop`) utilizes internal `sync.RWMutex` locks.
-* **Writes:** Serialized (one at a time) to prevent race conditions (e.g., creating two "Version 1"s simultaneously).
-* **Reads:** Concurrent (`RLock`) to allow high performance during heavy load.
+* **Connection settings:** `storage.Open` (and `storage.OpenInMemory` for tests) opens every pooled connection with foreign keys on, a busy timeout (`DB_BUSY_TIMEOUT`, default `5s`), and immediate transactions. These settings travel in the connection string, so the driver applies them to each connection it opens, not just the first.
+* **Writes:** Every transaction holds SQLite's write lock from `Begin`, so writers serialize at begin, in this process and in maintenance commands run against the same database. A writer waits up to the busy timeout for another writer and then fails with a busy error. This is what keeps two concurrent saves from both becoming "Version 1".
+* **Reads:** Plain queries outside transactions. In WAL mode they never wait behind a writer. Do not open a transaction just to read; it takes the write lock.
+* **Auth lock:** `auth.Service` keeps a process-wide `sync.RWMutex` for read-then-write steps that still run without a transaction (see the comment on the field). The `sop` service has no such lock.
 * **Atomic Transactions:** All complex operations (e.g., "Create SOP" or "Register User") are wrapped in a SQL Transaction.
+* **Startup check:** After migrations, the backend runs `PRAGMA foreign_key_check` and logs one `WARNING` per table with orphan rows left by older releases. It keeps starting.
 * **Rule:** If the Audit Log fails to write, the Data change is rolled back.
+
+## Errors & Status Codes
+
+* **Error kinds:** Domain modules mark the failures a client can cause with a kind from `internal/errkind`: `Conflict`, `NotFound`, or `Invalid`. The demo guard uses a fourth, `DemoReadOnly`. The message stays free text for people and never decides the status. A named error that a handler answers with its own JSON code (for example `sop.ErrSOPArchived` or `imageutil.ErrImageTooLarge`) also carries a kind.
+* **Panics and server errors:** The outermost handler, around the demo guard and the router, is the `errreport` middleware. It recovers every panic (logged with a stack trace, answered `500 {"error":"internal"}`) and, while an admin has error reporting on, sends panics and 5xx responses other than 502 and 503 to Sentry or GlitchTip, named by route pattern only.
+* **One mapping:** For errors that carry a kind, the HTTP module maps kind to status in one place (`kindStatus`): conflict → 409, not found → 404, invalid → 400, demo read-only → 403. Handlers still choose the response body, and no handler picks a status from error text. Named errors without a kind (backup, mail, two-factor and a few others) keep their explicit statuses in their handlers.
+* **Duplicates:** `storage.IsUniqueViolation` reads SQLite's extended result code to detect a UNIQUE or PRIMARY KEY violation, never the message.
 
 
 ## Identity & Security Model
@@ -68,7 +78,8 @@ The architecture uses a **Stateless/Stateful Hybrid**:
 * **Stateful Control:** Refresh sessions can be revoked immediately. Deactivation and role changes apply on the next API request. An access token already issued remains valid for at most 5 minutes after a session revoke.
 * **Brute Force Protection:** The API layer employs a Rate Limiter with strict policies for Auth endpoints and relaxed policies for general API usage.
 * **Second factor:** When a second factor applies (the user has an app, or the policy sends them email codes), sign-in takes two steps: password, then a TOTP, emailed, or recovery code. Admins choose the organization's required level.
-* **Public branding:** `GET /api/branding` and `GET /api/branding/logo` are the only data routes without a session, because the sign-in page shows the organization's name and logo. They return nothing that is not shown on that page.
+* **Public branding:** `GET /api/branding` and `GET /api/branding/logo` need no session, because the sign-in page shows the organization's name and logo. They return nothing that is not shown on that page.
+* **Public error-reporting config:** `GET /api/error-reporting/config` needs no session. It returns `{"enabled": false}`, or, while an admin has error reporting on, the DSN, environment, release and whether browsers report. The SvelteKit server reads it (cached for 60 seconds) to report its own errors and to tell browsers. A DSN only allows sending events (ADR 0004).
 * **Host-only recovery:** `./sopandgo recover-admin` (a subcommand of the backend binary, no HTTP route) resets a locked-out admin and writes the audit entry in the same transaction.
 
 ## Storage Model
@@ -105,7 +116,9 @@ Integrity is verified via SHA-256 cryptographic hashes in two distinct ways:
 
 1. **Content Integrity:** SOP versions and assets are hashed upon creation. This is automatically checked when retrieving a SOP version summary to detect disk tampering.
 
-2. **Audit Integrity:** Audit logs are formed into a Hash Chain. The backend verifies the chain continuity on read to detect if logs have been deleted or altered.
+2. **Audit Integrity:** Audit logs are formed into a Hash Chain. The backend verifies the chain continuity on read to detect if logs have been deleted or altered. Each row records its `hash_version`. Version 2 (every row since migration v30) length-prefixes all columns, including actor and entity type (`backend/internal/audit/hash.go`).
+
+4. **External anchoring (optional):** `backend/internal/anchor` timestamps the chain tip with an RFC 3161 TSA on an interval. It stores the receipt in `audit_anchors` and copies it to the backup S3 bucket. Before each anchor it verifies the rows written since the previous one (`audit.VerifySince`) and refuses to anchor a chain that changed. The admin integrity scan compares the chain with every receipt on the server and in S3. Admin routes are under `/api/admin/audit-anchoring` (settings, probe, run, evidence bundle). See [Verifying audit anchors](../ops/verifying-anchors.md).
 
 3. **On-Demand Checks:** `GET /api/sops/{sopID}/versions/{versionID}/integrity` and `GET /api/sops/{sopID}/assets/{assetID}/integrity` re-hash one file. They return `{"hash_valid": bool}`, or a JSON error: 404 `version_not_found` / `asset_not_found` when the record does not exist or belongs to another SOP, 404 `file_missing` when the file is gone from disk, and 500 `integrity_check_failed` otherwise. `GET /api/admin/integrity` scans everything, audits the run, and notifies on failure.
 
@@ -113,9 +126,9 @@ Integrity is verified via SHA-256 cryptographic hashes in two distinct ways:
 
 All state-changing events (logins, password updates, role changes) are recorded.
 
-* **Transactional:** State-changing actions commit their audit event in the same SQL transaction. Writes with no caller transaction (login, mail, notifications, startup, PDF artifacts) serialize per logger and take SQLite's write lock before reading the chain tip, so concurrent writers cannot fork the chain. Lock waits are bounded by `AUDIT_BUSY_TIMEOUT`; failures are reported to the application log.
+* **Transactional:** State-changing actions commit their audit event in the same SQL transaction. Writes with no caller transaction (login, mail, notifications, startup, PDF artifacts) open their own transaction. Every transaction holds SQLite's write lock from begin, so reading the chain tip and inserting the next entry can never interleave with another writer, and concurrent writers cannot fork the chain. Lock waits are bounded by `DB_BUSY_TIMEOUT`; failures are reported to the application log.
 * **Immutable:** The API prevents modification or deletion of logs.
-* **Tamper-Evident:** Logs are cryptographically linked. Any modification breaks the hash chain, which the system can detect and flag.
+* **Tamper-Evident:** Logs are cryptographically linked. Any modification breaks the hash chain, which the system can detect and flag. A rewrite that recomputes the whole chain is only detectable against external anchors.
 * **Canonical Taxonomy:** `event_type` and `entity_type` are normalized to lowercase to keep filtering/reporting stable over time.
 * **Optional Strict Mode:** With `AUDIT_STRICT_TYPES=true`, only known canonical audit types are accepted.
 
@@ -143,7 +156,7 @@ All modules utilize a central `createClient` factory. This client automatically 
 * **Base URL Injection**: Prepends the backend API path to all requests.
 * **Authentication**: Automatically injects the `access_token` from cookies into the `Authorization` header for authenticated requests.
 * **Content-Type Management**: Automatically stringifies JSON bodies and manages `FormData` boundaries for file uploads.
-* **Error Guarding**: Catches connection failures and throws standardized `SERVICE_UNAVAILABLE` errors.
+* **Error Guarding**: Catches connection failures and throws standardized `SERVICE_UNAVAILABLE` errors. On a read-only demo, a `403 demo_read_only` answer is thrown as `DEMO_READ_ONLY`, so form actions can say the control is disabled in the demo.
 
 #### 2. Session Management (`auth.ts`)
 
@@ -154,6 +167,8 @@ Authentication state is managed via **HTTP-only cookies** to prevent XSS-based t
 * **Security Defaults**: Cookies are configured with `httpOnly`, `sameSite: 'lax'`, and dynamic `secure` flags based on the connection protocol.
 
 ### Usage Pattern
+
+**Extra head tags:** `app.html` has a `%sopandgo.head%` placeholder that `hooks.server.ts` fills, server-side, with the demo's Umami tag (`$lib/analytics`, only in demo mode) and, while an admin has browser error reporting on, a `sopandgo-error-reporting` meta tag (`$lib/errorReporting`). `hooks.client.ts` reads that tag and only then lazy-loads `$lib/browserErrorReporting`; without it no Sentry code is loaded. The server's own unexpected errors go through `handleError` to `$lib/server/errorReporting`, which reads the configuration from `GET /api/error-reporting/config` (cached for a minute) and sends with `@sentry/core`.
 
 The SDK is typically initialized in SvelteKit `hooks.server.ts` or `+page.server.ts` using the `createSDK` factory:
 
@@ -173,11 +188,11 @@ export const load = async ({ locals, params }) => {
 
 ### Entry point (`/`)
 
-There is no public landing page. The root route **`/`** only redirects: signed-in users go to **`/dashboard`**, everyone else to the sign-in form at **`/login`**. Pages that need a session also send signed-out visitors to `/login`.
+There is no public landing page. The root route **`/`** only redirects: signed-in users go to **`/dashboard`**, everyone else to the sign-in form at **`/login`**. On a read-only demo (`DEMO_MODE`), visitors are already signed in and land on **`/sops`**. Pages that need a session also send signed-out visitors to `/login`.
 
 ### Home dashboard (signed-in landing)
 
-The route **`/dashboard`** is the default post-login destination in the SvelteKit app. It loads signature status, recent publishes, a favorites slice, and (for admin and approver) training coverage from the SDK, surfaces **All SOPs** (`/sops`), and deep-links pending acknowledgments to **`/sops/{id}/v/latest`**. Each request is settled on its own, so one failing API leaves an error in that card instead of failing the page. The greeting is computed in the reader's time zone: the page stores the browser's IANA zone in a non-httpOnly `tz` cookie (no security meaning) that the loader reads, and the browser's own clock takes over after hydration. Conceptual overview: `docs/concepts/home-dashboard.md`.
+The route **`/dashboard`** is the default post-login destination in the SvelteKit app. It loads signature status, recent publishes, and a favorites slice from the SDK, surfaces **All SOPs** (`/sops`), and deep-links pending acknowledgments to **`/sops/{id}/v/latest`**. Each request is settled on its own, so one failing API leaves an error in that card instead of failing the page. The greeting is computed in the reader's time zone: the page stores the browser's IANA zone in a non-httpOnly `tz` cookie (no security meaning) that the loader reads, and the browser's own clock takes over after hydration. Conceptual overview: `docs/concepts/home-dashboard.md`.
 
 ### Draft editor and preview (new SOP version)
 

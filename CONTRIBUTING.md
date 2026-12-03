@@ -10,13 +10,13 @@ The product name is always **SOPandGO**, never split or re-cased; identifiers st
 2. Build the app from this checkout (labs pull the published image instead; see [docs/ops/releasing.md](docs/ops/releasing.md)):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.dev.yml up -d --build
 ```
 
 That local image is tagged `ghcr.io/sopandgo/sopandgo:1` on your machine. Run `docker compose pull` when you want the published image back.
 
 3. Or run components separately:
-    - Backend: `cd backend && go run ./cmd/sopandgo`, or `cd backend && air` for live reload. Air runs the demo seeder before each build when `backend/data/app.db` is missing (honors `SEED_DEMO_DATA=false` in `backend/.env`). To re-seed, stop air and delete `backend/data`. Air loads `backend/.env`: copy `backend/.env.example` and set `SECRET_ENCRYPTION_KEY` there to test mail, integrations, and two-factor authentication
+    - Backend: `cd backend && go run ./cmd/sopandgo`, or `cd backend && air` for live reload. Air runs the demo seeder before each build. It seeds when `backend/data/app.db` is missing and `SEED_DEMO_DATA=true` is set in `backend/.env` (as in `backend/.env.example`). To re-seed, stop air and delete `backend/data`. Air loads `backend/.env`: copy `backend/.env.example` and set `SECRET_ENCRYPTION_KEY` there to test mail, integrations, and two-factor authentication
     - Frontend: `cd frontend && npm install && npm run dev`
 
 New to the product surface? [docs/ops/evaluating.md](docs/ops/evaluating.md) covers demo users and a short local tour.
@@ -27,8 +27,10 @@ Run before opening a PR:
 
 ```bash
 cd backend && go test ./...
-cd frontend && npm test
+cd frontend && npm test && npm run check
 ```
+
+CI runs the same commands, so a pull request with a `svelte-check` error does not pass.
 
 ## Pull requests
 

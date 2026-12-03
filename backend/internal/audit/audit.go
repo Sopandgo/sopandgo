@@ -1,26 +1,20 @@
 package audit
 
 import (
-	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
-	"sync"
-	"time"
 )
 
 type Logger struct {
-	db                    *sql.DB
-	standaloneMu          sync.Mutex
-	standaloneBusyTimeout time.Duration
+	db *sql.DB
 }
 
-const defaultStandaloneBusyTimeout = 5 * time.Second
-
+// New returns a logger that writes to db. The chain relies on db being opened
+// by the storage package, whose transactions hold the write lock from begin.
 func New(db *sql.DB) (*Logger, error) {
 	if db == nil {
 		return nil, fmt.Errorf("database connection cannot be nil")
@@ -29,15 +23,7 @@ func New(db *sql.DB) (*Logger, error) {
 		return nil, fmt.Errorf("failed to connect to audit database: %w", err)
 	}
 	strictAuditTypes = strings.EqualFold(os.Getenv("AUDIT_STRICT_TYPES"), "true")
-	busyTimeout := defaultStandaloneBusyTimeout
-	if raw := strings.TrimSpace(os.Getenv("AUDIT_BUSY_TIMEOUT")); raw != "" {
-		parsed, err := time.ParseDuration(raw)
-		if err != nil || parsed < time.Millisecond {
-			return nil, fmt.Errorf("AUDIT_BUSY_TIMEOUT must be a duration of at least 1ms")
-		}
-		busyTimeout = parsed
-	}
-	return &Logger{db: db, standaloneBusyTimeout: busyTimeout}, nil
+	return &Logger{db: db}, nil
 }
 
 // Log writes an audit entry.
@@ -90,67 +76,21 @@ func (l *Logger) Log(executor DBTX, eventType, entityType, entityID string, acto
 // tip and both insert a row pointing at it, which forks the chain and makes
 // VerifyEntireChain report a broken link that is not tampering.
 //
-// BEGIN IMMEDIATE takes SQLite's write lock before the tip is read, so the
-// next writer waits and then reads the tip this call wrote.
+// Every transaction holds SQLite's write lock from begin (the storage package
+// opens connections with immediate transactions and a busy timeout), so the
+// next writer waits and then reads the tip this call wrote. A writer that
+// cannot get the lock within the busy timeout gets the error back.
 func (l *Logger) insertStandalone(db *sql.DB, eventType, entityType, entityID string, actorUserID *string, payloadJSON string) error {
-	// Avoid opening one waiting SQLite connection per concurrent goroutine.
-	// The database lock below remains necessary when another Logger or process
-	// writes the same database.
-	l.standaloneMu.Lock()
-	defer l.standaloneMu.Unlock()
-
-	if db == nil {
-		db = l.db
-	}
-	ctx := context.Background()
-	conn, err := db.Conn(ctx)
+	tx, err := db.Begin()
 	if err != nil {
 		return err
 	}
-	defer conn.Close()
+	defer tx.Rollback()
 
-	// busy_timeout is per connection; without it BEGIN IMMEDIATE fails at once
-	// when another writer holds the lock.
-	busyTimeoutMs := l.standaloneBusyTimeout.Milliseconds()
-	if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout = %d", busyTimeoutMs)); err != nil {
+	if err := insertEventRecord(tx, eventType, entityType, entityID, actorUserID, payloadJSON); err != nil {
 		return err
 	}
-	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-		return err
-	}
-	committed := false
-	defer func() {
-		if !committed {
-			_, _ = conn.ExecContext(ctx, "ROLLBACK")
-		}
-	}()
-
-	if err := insertEventRecord(connExecutor{ctx: ctx, conn: conn}, eventType, entityType, entityID, actorUserID, payloadJSON); err != nil {
-		return err
-	}
-	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
-		return err
-	}
-	committed = true
-	return nil
-}
-
-// connExecutor adapts a single *sql.Conn to DBTX.
-type connExecutor struct {
-	ctx  context.Context
-	conn *sql.Conn
-}
-
-func (c connExecutor) Exec(query string, args ...any) (sql.Result, error) {
-	return c.conn.ExecContext(c.ctx, query, args...)
-}
-
-func (c connExecutor) Query(query string, args ...any) (*sql.Rows, error) {
-	return c.conn.QueryContext(c.ctx, query, args...)
-}
-
-func (c connExecutor) QueryRow(query string, args ...any) *sql.Row {
-	return c.conn.QueryRowContext(c.ctx, query, args...)
+	return tx.Commit()
 }
 
 // List retrieves audit events, total count, and performs integrity checks.
@@ -166,25 +106,8 @@ func (l *Logger) List(limit, offset int, filters ListFilters) ([]AuditEventWithV
 	for i, raw := range rawEvents {
 		verifiedEvents[i] = AuditEventWithVerification{
 			AuditEvent: raw,
+			HashValid:  raw.rowHashValid(),
 		}
-
-		// 2. Format the timestamp EXACTLY as it was stored
-		createdAtStr := raw.CreatedAt.UTC().Format(time.RFC3339Nano)
-
-		// 3. Reconstruct the hash recipe
-		// Order must be: PrevHash + EventType + EntityID + Payload + CreatedAt
-		recordToHash := raw.PrevHash +
-			raw.EventType +
-			raw.EntityID +
-			raw.Payload +
-			createdAtStr
-
-		hasher := sha256.New()
-		hasher.Write([]byte(recordToHash))
-		calculatedHash := hex.EncodeToString(hasher.Sum(nil))
-
-		// 4. Compare
-		verifiedEvents[i].HashValid = (calculatedHash == raw.Hash)
 	}
 
 	return verifiedEvents, total, nil
@@ -194,45 +117,76 @@ func (l *Logger) ListFilterOptions() (FilterOptions, error) {
 	return listDistinctAuditTypesRecord(l.db)
 }
 
-// audit.go
-
 // VerifyEntireChain reads the audit log sequentially to ensure no links are broken.
 // It returns a detailed report of the chain's health.
 func (l *Logger) VerifyEntireChain() (ChainIntegrityReport, error) {
-	events, err := listAllEventsAscRecord(l.db)
+	events, err := listEventsAscRecord(l.db, 0)
 	if err != nil {
 		return ChainIntegrityReport{}, err
 	}
+	return verifyEvents(events, GenesisHash), nil
+}
 
-	report := ChainIntegrityReport{}
-	expectedPrevHash := GenesisHash
+// ErrAnchorMoved means the row an anchor points at no longer has the hash that
+// was anchored, or no longer exists.
+var ErrAnchorMoved = errors.New("audit: anchored row changed or missing")
+
+// VerifySince checks the chain after an anchored row: that row id still has
+// hash, every later row links to the one before it, and every later row hash
+// recomputes. afterID 0 with GenesisHash checks the whole chain.
+func (l *Logger) VerifySince(afterID int64, hash string) (ChainIntegrityReport, error) {
+	if afterID > 0 {
+		stored, err := eventHashRecord(l.db, afterID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ChainIntegrityReport{}, ErrAnchorMoved
+		}
+		if err != nil {
+			return ChainIntegrityReport{}, err
+		}
+		if stored != hash {
+			return ChainIntegrityReport{}, ErrAnchorMoved
+		}
+	}
+	events, err := listEventsAscRecord(l.db, afterID)
+	if err != nil {
+		return ChainIntegrityReport{}, err
+	}
+	report := verifyEvents(events, hash)
+	if report.Checked == 0 {
+		report.TipID, report.TipHash = afterID, hash
+	}
+	return report, nil
+}
+
+// Tip returns the newest event's id and hash, or (0, GenesisHash) when the
+// log is empty.
+func (l *Logger) Tip() (int64, string, error) {
+	return tipRecord(l.db)
+}
+
+// ChainEvents returns every event in chain order, for verification and export.
+func (l *Logger) ChainEvents() ([]AuditEvent, error) {
+	return listEventsAscRecord(l.db, 0)
+}
+
+// verifyEvents walks events in id order starting from expectedPrevHash.
+func verifyEvents(events []AuditEvent, expectedPrevHash string) ChainIntegrityReport {
+	report := ChainIntegrityReport{TipHash: expectedPrevHash}
 
 	for _, ev := range events {
 		report.Checked++
-		rowValid := true
 		var errMsg string
 
-		// A. Check if the chain link is broken
+		// A. Check if the chain link is broken, then B. whether the row's own
+		// hash was tampered with.
 		if ev.PrevHash != expectedPrevHash {
-			rowValid = false
 			errMsg = "broken_chain_link"
-		} else {
-			// B. Verify the row's internal hash hasn't been tampered with
-			createdAtStr := ev.CreatedAt.UTC().Format(time.RFC3339Nano)
-			recordToHash := ev.PrevHash + ev.EventType + ev.EntityID + ev.Payload + createdAtStr
-
-			hasher := sha256.New()
-			hasher.Write([]byte(recordToHash))
-			calcHash := hex.EncodeToString(hasher.Sum(nil))
-
-			if calcHash != ev.Hash {
-				rowValid = false
-				errMsg = "hash_mismatch"
-			}
+		} else if !ev.rowHashValid() {
+			errMsg = "hash_mismatch"
 		}
 
 		// C. Tally the results
-		if rowValid {
+		if errMsg == "" {
 			report.Valid++
 		} else {
 			report.Invalid++
@@ -242,10 +196,12 @@ func (l *Logger) VerifyEntireChain() (ChainIntegrityReport, error) {
 			})
 		}
 
-		// D. Resync! The current row's stored hash becomes the expected prev_hash
-		// for the next iteration, even if this row was tampered with. This prevents cascading failures.
+		// D. Resync: the current row's stored hash becomes the expected
+		// prev_hash for the next row even if this row was tampered with, so one
+		// edit does not cascade into failures for every later row.
 		expectedPrevHash = ev.Hash
+		report.TipID, report.TipHash = ev.ID, ev.Hash
 	}
 
-	return report, nil
+	return report
 }

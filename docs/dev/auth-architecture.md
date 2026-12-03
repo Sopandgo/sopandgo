@@ -15,7 +15,7 @@ SOPandGO uses a hybrid token model. This allows the backend to verify common req
 ### Refresh Tokens (Stateful)
 
 * **Type:** UUID v4 stored in the `refresh_tokens` table.
-* **Duration:** 7 days.
+* **Duration:** 7 days (4 hours for a demo session, see below).
 * **Storage:** Managed by the client (SvelteKit) and passed in the JSON body of `/api/auth/refresh`.
 * **Validation:** Every refresh request triggers a database join between `refresh_tokens` and `users` to verify that both the session and the user account are still active.
 
@@ -106,17 +106,29 @@ Revocation is handled at three levels of granularity. When a revocation event oc
 
 ## 4. Middleware & RBAC
 
+With `DEMO_MODE=true`, a **demo guard** wraps the whole router and runs before routing and before this chain. Reads pass, except under `/api/admin/*`, where only `GET` on the two audit log endpoints passes. Writes pass only for `POST /api/demo/session`, `POST /api/auth/refresh` and `POST /api/auth/logout`. Everything else gets `403` with the error code `demo_read_only` (error kind `DemoReadOnly`).
+
+Outside the demo guard, and so outside everything else, the **error reporting middleware** (`internal/errreport`) recovers panics and, while an admin has error reporting on, reports panics and server errors. It never reads tokens or cookies, and its events carry no request data. `GET /api/error-reporting/config` is public, like branding: it returns the DSN only while reporting is on, and a DSN only allows sending events.
+
 The Go backend uses a "Chain of Responsibility" for API protection:
 
 1. **Rate limiting:**
     * **Strict limiter:** Protects `/api/auth/login`, both two-factor sign-in steps, password-reset completion, the signed-in password change, and the 2FA settings endpoints that check the current password (token bucket: burst 3; refill 1 req/12s) to limit brute-force attempts.
-    * **Per-account limiter:** The second sign-in step is also limited per user (burst 5; refill 1 req/min), so code guesses from many IPs still stop.
+    * **Per-account limiters:** The second sign-in step is also limited per user (burst 5; refill 1 req/min), so code guesses from many IPs still stop. Password sign-in is limited per email address (`loginAccountLimiter`, key `login:` plus the trimmed, lower-cased email; burst 10; refill 1/min). It is checked before the password, and only a failed attempt (unknown email, inactive account, wrong password) uses a token, so a correct password works until the bucket is empty. A refused attempt is audited as `login_failed` with `failure_reason: too_many_attempts` and answered `429`.
+    * **Forgetting keys:** Every minute, each limiter drops keys idle for 3 minutes, but only once their bucket has refilled. Dropping a drained key would hand back the whole burst after a short pause.
     * **General limiter:** Protects other rate-limited endpoints (token bucket: burst 10; refill 20 req/s).
-    * **Proxy awareness:** Client IP for rate limits is `RemoteAddr`, unless that peer is the loopback proxy (Caddy on `127.0.0.1`). In that case the last `X-Forwarded-For` hop is used, because Caddy appends the address it observed. Client-supplied prefixes and `X-Real-Ip` are ignored.
+    * **Proxy awareness:** Client IP for rate limits is `RemoteAddr`, unless that peer is on loopback (Caddy or SvelteKit inside the container). In that case the last `X-Forwarded-For` hop is used. Client-supplied prefixes and `X-Real-Ip` are ignored.
+    * **Where the address comes from:** Caddy resolves the visitor as `{client_ip}`: the connecting peer, or, when that peer is listed in `TRUSTED_PROXIES`, the rightmost untrusted hop of its `X-Forwarded-For` (`trusted_proxies_strict`). On `/sopandgo/*` Caddy sends it to the API as `X-Forwarded-For`. For all other routes it sets `X-Real-IP` for SvelteKit, and the SDK client (`frontend/src/lib/sdk/client.ts`) forwards that address as `X-Forwarded-For` on every API call, together with the browser's `User-Agent`. Without that, every call from SvelteKit would share the limits of `127.0.0.1`. Audit events that record `ip_address` use the same resolved address (`getRealIP`), never the raw `RemoteAddr`.
 2. **`withAuth`:** Extracts the PASETO from the `Authorization` header, verifies the signature, and injects the `user_id` and token `role` into the Request Context.
 3. **`withPasswordChangeGuard`:** Loads the user. Inactive accounts are rejected. The context role is replaced with the role stored in the database, so a demotion applies before `requireScope` runs. Accounts flagged to change their password may only call `GET /api/auth/me`, `PATCH /api/auth/me/update-password`, `PATCH /api/auth/me/locale`, and `PATCH /api/auth/me/theme`. Avatar upload/delete is **not** on that allow-list. While the policy requires an app for an account that has none (`must_enroll_two_factor`), it may additionally call `GET /api/auth/me/two-factor` and `POST /api/auth/me/two-factor/setup` and `…/confirm`; everything else returns `403`. The SvelteKit hook sends both kinds of account to `/profile/settings`.
-4. **`requireScope`:** Checks the context role against a map of required permissions (Scopes). If the role lacks the necessary scope (e.g., a `viewer` trying to access `admin:integrity`), it returns `403 Forbidden`.
+4. **`requireScope`:** Checks the context role against a map of required permissions (Scopes). If the role lacks the necessary scope (e.g., a `viewer` trying to access `admin:integrity`), it returns `403 Forbidden`. The audit log endpoints check `audit:read`; every other admin endpoint checks `admin:integrity`.
 
+
+## 4b. Demo sessions
+
+With `DEMO_MODE=true`, `POST /api/demo/session` with `{"role": "viewer" | "auditor"}` signs in `researcher@demo.local` or `auditor@demo.local` without a password. Any other role is `400`. It returns an access token, a refresh token and `refresh_expires_in` (4 hours, `DemoSessionLifetime`), and writes the normal `login` audit event. It has its own rate limiter of about ten sessions a minute per visitor address, resolved as described under proxy awareness above. Behind Coolify or Traefik, that needs `TRUSTED_PROXIES`. The route is registered only in demo mode, so it is `404` otherwise.
+
+The SvelteKit hook opens a researcher session for a visitor without one and keeps an existing session, so a returning visitor keeps their role. The banner's role switch signs out and opens a session for the other role. Locale and theme stay in cookies, as for guests, and logout is hidden.
 
 ## 4a. Profile pictures
 
@@ -144,7 +156,10 @@ The `audit_events` table is the system's Tamper-Evident "Black Box."
     * Every log entry contains a cryptographic hash of itself and the previous entry's hash.
     * This creates an immutable chain.
     * The API automatically verifies this chain on retrieval to detect if logs have been modified or deleted manually.
-    * Events written without a caller transaction (mail, notifications, logins, settings changes, startup, PDF artifacts) serialize per logger and take SQLite's write lock before reading the chain tip, so concurrent writers cannot link two entries to the same predecessor. If another writer holds the lock beyond `AUDIT_BUSY_TIMEOUT`, the failure is reported to the application log.
+    * Every transaction holds SQLite's write lock from begin (the storage package opens connections with immediate transactions). Reading the chain tip and inserting is therefore safe whether the event joins a caller's transaction or, like mail, notifications, logins, settings changes, startup and PDF artifacts, opens its own. Concurrent writers cannot link two entries to the same predecessor. If another writer holds the lock beyond `DB_BUSY_TIMEOUT`, the write fails and the failure is reported to the application log.
+    * Rows since migration v30 use hash version 2, which also covers `actor_user_id` and `entity_type`. Older rows keep version 1 and still verify.
+    * Someone with database access can recompute the whole chain. Optional external anchoring (RFC 3161 receipts copied to S3; `backend/internal/anchor`) makes that detectable.
+* **Service lock:** `auth.Service` keeps a process-wide mutex. It is the only guard for read-then-write steps that run without a transaction: email-code attempt counting, session creation, issuing email codes, starting TOTP setup, and setting locale and theme. It stays until those steps move into transactions.
 
 
 ## 6. Database Schema (Security Relevant)
@@ -152,7 +167,7 @@ The `audit_events` table is the system's Tamper-Evident "Black Box."
 ### `users` table
 
 * `role_id`: String (default roles enforced via migration are: `"admin"`, `"approver"`, `"editor"`, `"viewer"`, and `"auditor"`).
-  * **Note on `auditor`:** The role exists and is granted `audit:read` in the RBAC map, but audit-log HTTP endpoints currently require `admin:integrity`. In practice auditors get signed-in SOP **read** access (and a UI badge); they do **not** get the admin Audit Logs screens. Prefer `viewer` unless you are intentionally reserving the role for a future audit UI.
+  * **Note on `auditor`:** The auditor holds `sop:read` and `audit:read`. It reads SOPs like a viewer but cannot sign them. `audit:read` grants the two audit log endpoints (`GET /api/admin/audit-logs` and `GET /api/admin/audit-logs/options`) and the **Audit log** page at `/audit-logs`. Every other `/api/admin/*` route needs `admin:integrity`, so auditors are refused sessions, users, settings, integrity and backups. Admins hold both scopes. The SvelteKit app gates `/audit-logs` by role (`admin` or `auditor`); the old `/admin/audit-logs` path redirects there.
 * `is_active`: Boolean (Integer 0/1). If 0, all authentication and refresh attempts fail.
 * `avatar_path`: Nullable relative directory under `DATA_DIR` (e.g. `users/<id>`). Empty means no picture.
 * `avatar_content_hash`: Nullable SHA-256 of the processed 1024×1024 JPEG (ETag / cache buster).

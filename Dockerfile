@@ -3,12 +3,18 @@
 # Architecture: Single Container (Caddy + Node + Go)
 #
 # RECOMMENDED: Run with docker-compose.yml + .env (see README and docs/ops/deployment.md):
-#   docker compose up -d --build
+#   docker compose pull && docker compose up -d
+# `up --build` does not rebuild this image: docker-compose.yml has no build section.
+# It also does not refresh a tag that is already present locally. Use `docker compose pull`.
+# Contributors building from source: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
 # Set ORIGIN and other variables in .env (from .env.example).
 # ==========================================
 
 # --- Stage 1: Build Frontend (SvelteKit) ---
-FROM node:22-slim AS frontend-builder
+# Compile on the builder's own CPU ($BUILDPLATFORM). The release also builds
+# linux/arm64 under QEMU, and Paraglide's compile then exceeds Lix's 60s
+# commit limit. The output is JavaScript and is copied into the target image.
+FROM --platform=$BUILDPLATFORM node:22-slim AS frontend-builder
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 WORKDIR /app/frontend
@@ -24,7 +30,7 @@ COPY frontend/ .
 RUN npm run build
 
 # --- Stage 2: Build Backend (Go) ---
-FROM golang:1.26-alpine AS backend-builder
+FROM golang:1.27-alpine AS backend-builder
 WORKDIR /app/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download

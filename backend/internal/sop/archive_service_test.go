@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/testenv"
 )
@@ -17,11 +18,11 @@ func publishedSOP(t *testing.T, env *testenv.Env, title, actorID string) (string
 	if err != nil {
 		t.Fatalf("RegisterSOP: %v", err)
 	}
-	vID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# "+title+"\n", "First version", &actorID)
+	vID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# "+title+"\n", "First version", actorID)
 	if err != nil {
 		t.Fatalf("RegisterSOPVersion: %v", err)
 	}
-	if err := env.SOPService.TransitionVersionState(vID, sop.StateRC, actorID); err != nil {
+	if err := env.SOPService.PromoteSOPVersion(vID, actorID); err != nil {
 		t.Fatalf("promote: %v", err)
 	}
 	if _, err := env.SOPService.ApproveSOPVersion(vID, actorID); err != nil {
@@ -43,17 +44,17 @@ func TestService_ArchiveSOP_ReasonAndConflicts(t *testing.T) {
 	if err := env.SOPService.ArchiveSOP(sopID, approverID, strings.Repeat("x", sop.MaxArchiveReasonRunes+1)); !errors.Is(err, sop.ErrArchiveReasonTooLong) {
 		t.Fatalf("long reason: got %v", err)
 	}
-	if err := env.SOPService.ArchiveSOP("missing-sop", approverID, "Gone"); err == nil || !strings.Contains(err.Error(), "not found") {
+	if err := env.SOPService.ArchiveSOP("missing-sop", approverID, "Gone"); !errors.Is(err, errkind.NotFound) {
 		t.Fatalf("missing SOP: got %v", err)
 	}
-	if err := env.SOPService.UnarchiveSOP(sopID, approverID); err == nil || !strings.HasPrefix(err.Error(), "conflict:") {
+	if err := env.SOPService.UnarchiveSOP(sopID, approverID); !errors.Is(err, errkind.Conflict) {
 		t.Fatalf("unarchive active SOP: got %v", err)
 	}
 
 	if err := env.SOPService.ArchiveSOP(sopID, approverID, "  Centrifuge replaced  "); err != nil {
 		t.Fatalf("ArchiveSOP: %v", err)
 	}
-	if err := env.SOPService.ArchiveSOP(sopID, approverID, "Again"); err == nil || !strings.HasPrefix(err.Error(), "conflict:") {
+	if err := env.SOPService.ArchiveSOP(sopID, approverID, "Again"); !errors.Is(err, errkind.Conflict) {
 		t.Fatalf("archive twice: got %v", err)
 	}
 
@@ -101,15 +102,15 @@ func TestService_ArchiveSOP_BlockedByReleaseCandidate(t *testing.T) {
 	env.SeedTestUser(t, approverID, "rc@archive.local", auth.RoleApprover)
 
 	sopID, _ := publishedSOP(t, env, "Pending review", approverID)
-	v2ID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# Pending review\nMore\n", "Second", &approverID)
+	v2ID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# Pending review\nMore\n", "Second", approverID)
 	if err != nil {
 		t.Fatalf("v2: %v", err)
 	}
-	if err := env.SOPService.TransitionVersionState(v2ID, sop.StateRC, approverID); err != nil {
+	if err := env.SOPService.PromoteSOPVersion(v2ID, approverID); err != nil {
 		t.Fatalf("promote v2: %v", err)
 	}
 
-	if err := env.SOPService.ArchiveSOP(sopID, approverID, "Retired"); err == nil || !strings.HasPrefix(err.Error(), "conflict:") {
+	if err := env.SOPService.ArchiveSOP(sopID, approverID, "Retired"); !errors.Is(err, errkind.Conflict) {
 		t.Fatalf("expected conflict with a pending RC, got %v", err)
 	}
 
@@ -129,7 +130,7 @@ func TestService_ArchivedSOPIsReadOnly(t *testing.T) {
 	env.SeedTestUser(t, readerID, "reader@archive.local", auth.RoleViewer)
 
 	sopID, publishedID := publishedSOP(t, env, "Frozen SOP", approverID)
-	draftID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# Frozen SOP\nDraft\n", "Draft change", &approverID)
+	draftID, _, err := env.SOPService.RegisterSOPVersion(sopID, "# Frozen SOP\nDraft\n", "Draft change", approverID)
 	if err != nil {
 		t.Fatalf("draft: %v", err)
 	}
@@ -139,8 +140,8 @@ func TestService_ArchivedSOPIsReadOnly(t *testing.T) {
 	}
 
 	checks := map[string]error{}
-	_, _, checks["new version"] = env.SOPService.RegisterSOPVersion(sopID, "# Frozen SOP\nNew\n", "New", &approverID)
-	checks["promote"] = env.SOPService.TransitionVersionState(draftID, sop.StateRC, approverID)
+	_, _, checks["new version"] = env.SOPService.RegisterSOPVersion(sopID, "# Frozen SOP\nNew\n", "New", approverID)
+	checks["promote"] = env.SOPService.PromoteSOPVersion(draftID, approverID)
 	checks["reject"] = env.SOPService.RejectSOPVersion(draftID, approverID, "No")
 	_, checks["approve"] = env.SOPService.ApproveSOPVersion(draftID, approverID)
 	_, checks["reader signature"] = env.SOPService.AddAcknowledgment(publishedID, readerID, sop.AckTypeRead)
@@ -163,7 +164,7 @@ func TestService_ArchivedSOPIsReadOnly(t *testing.T) {
 	if _, err := env.SOPService.AddAcknowledgment(publishedID, readerID, sop.AckTypeRead); err != nil {
 		t.Fatalf("reader signature after unarchive: %v", err)
 	}
-	if err := env.SOPService.TransitionVersionState(draftID, sop.StateRC, approverID); err != nil {
+	if err := env.SOPService.PromoteSOPVersion(draftID, approverID); err != nil {
 		t.Fatalf("promote after unarchive: %v", err)
 	}
 }

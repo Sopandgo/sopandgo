@@ -59,13 +59,17 @@ draft  --promote-->  rc  --approve-->  published
 
 API (scopes abbreviated):
 
-- `POST /api/sops/{sopID}` — create a **draft** (`sop:write`); requires `change_summary`
-- `POST .../versions/{id}/promote` — draft → RC (`sop:write`); **409** if not a draft
-- `POST .../versions/{id}/approve` — RC → published (`sop:sign:approver`); returns `{"id"}` (approver ack)
-- `POST .../versions/{id}/reject` — body `{"reason"}` required, at most 500 characters (`sop:sign:approver`); **400** if it is missing or too long, **409** if not an RC
-- `POST .../versions/{id}/add-reader` — reader acknowledgment (`sop:sign:reader`); **409** unless the version is `published`
+- `POST /api/sops/{sopID}` — create a **draft** (`sop:write`); requires `change_summary`; **404** if the SOP does not exist, **409** while a release candidate is pending for it
+- `POST .../versions/{id}/promote` — draft → RC (`sop:write`); **404** if the version does not exist, **409** if it is not a draft or another RC is pending for the SOP
+- `POST .../versions/{id}/approve` — RC → published (`sop:sign:approver`); returns `{"id"}` (approver ack); **404** if the version does not exist, **409** if it is not an RC
+- `POST .../versions/{id}/reject` — body `{"reason"}` required, at most 500 characters (`sop:sign:approver`); **400** if it is missing or too long, **404** if the version does not exist, **409** if it is not an RC
+- `POST .../versions/{id}/add-reader` — reader acknowledgment (`sop:sign:reader`); **404** if the version does not exist, **409** unless the version is `published` or if you already signed it
+
+The state is checked inside the change's transaction, so a version that changes state while the request runs also answers **409**. Only a release candidate can be rejected, whichever way the request arrives; a draft is never rejected.
 
 Author acknowledgments are recorded when the version is created. Approver acknowledgments are recorded only by **approve**. There is no separate endpoint for either.
+
+Every role with `sop:sign:reader` signs published versions as a reader: admins, approvers, editors and viewers. Training coverage expects each of them to, and the version page offers each of them the reader signature. Auditors read SOPs and never sign.
 
 The reject reason is stored on the `rejected` state row and in that transition's audit event, and `GET .../versions/{id}/summary` returns it as `rejection` (`reason`, `actor_user_id`, `actor_name`, `created_at`; `null` unless the version is rejected). The version page shows who rejected the version, when, and why. Rejections recorded before reasons were stored have `reason: null`; their reason went only to the integration notifications and cannot be recovered.
 
@@ -75,7 +79,7 @@ Only one version is **current** at a time: the published one. `GET /api/sops/{so
 
 The change summary is stored on the version and shown in the version list, on the version page, and in the dashboard’s recent-publishes list. The version page also shows a line diff against the previous published version (or the previous version, if nothing is published yet) on its **Changes** tab, beside the document. `?view=changes` opens that tab directly; an approver opening a release candidate lands on it. Added and removed lines that embed an uploaded image (`![…](assets/…)`) show that image under the line. Assets belong to the SOP, file names are unique per SOP and files are never rewritten, so a removed line shows exactly the image the older version showed.
 
-When an email transport is switched on (not manual links), **publishing** a version emails other active users who can reader-sign. If mail cannot be delivered, the version stays published. Optional Slack / Gotify / generic webhook notifications for publish, RC, and reject are configured under admin Settings → Integrations and likewise never roll back the lifecycle action. PDF export follows the same rule. Create, promote, approve and reject generate the PDF for the new state after the change is committed. If rendering fails (for example, Gotenberg is unreachable), the request still succeeds, the failure goes to the application log, and the PDF backfill at the next start creates the missing file. Until then, downloading that PDF returns **404**. Reminder digests for unsigned acknowledgments are not part of 1.0; use the dashboard and training coverage views.
+When an email transport is switched on (not manual links), **publishing** a version emails other active users who can reader-sign. If mail cannot be delivered, the version stays published. Optional Slack / Gotify / generic webhook notifications for publish, RC, and reject are configured under admin Settings → Integrations and likewise never roll back the lifecycle action. PDF export follows the same rule. Create, promote, approve and reject generate the PDF for the new state after the change is committed. If rendering fails (for example, Gotenberg is unreachable), the request still succeeds, the failure goes to the application log, and the PDF backfill at the next start creates the missing file. Until then, downloading that PDF returns **404**. Reminder digests for pending acknowledgments are not sent. Emails for a release candidate, a rejection, or an archive are not sent. The home dashboard lists each person's own pending signatures.
 
 ---
 

@@ -7,7 +7,7 @@ It follows a **struct-based service pattern** so all business logic goes through
 
 1. **The Service Struct (`auth.Service`):**
    * **Single entry point** for business logic; holds `*sql.DB`, `*audit.Logger`, and `dataDir` for profile pictures.
-   * **Concurrency:** Internal `sync.RWMutex` for critical writes.
+   * **Concurrency:** Transactions hold the database write lock from begin. An internal `sync.RWMutex` additionally guards read-then-write steps that run without a transaction (email-code attempts, session creation, email codes, TOTP setup start, locale and theme); see the comment on the field.
    * **Transactions:** Owns `Begin` / `Rollback` / `Commit`.
    * **Audit:** Writes compliance logs in the same transaction as the data change.
 
@@ -17,7 +17,7 @@ It follows a **struct-based service pattern** so all business logic goes through
    * Accepts `audit.DBTX` (`*sql.DB` or `*sql.Tx`).
 
 3. **Model (`model.go`):**
-   * Structs, roles (`admin`, `approver`, `editor`, `viewer`, `auditor`), and scopes (e.g. `sop:write`, `admin:integrity`). The `auditor` role includes `audit:read`, but audit-log HTTP APIs currently require `admin:integrity` — see `docs/dev/auth-architecture.md`.
+   * Structs, roles (`admin`, `approver`, `editor`, `viewer`, `auditor`), and scopes (e.g. `sop:write`, `admin:integrity`). The `auditor` role includes `audit:read`, which grants the two audit log endpoints; every other admin endpoint requires `admin:integrity`. See `docs/dev/auth-architecture.md`.
 
 Login (password verify + session create) is orchestrated in the **API** layer (`handle_auth.go`) using `GetUserByEmail`, bcrypt compare, and `CreateSession`. There is no `Login` method on `Service`.
 
@@ -27,18 +27,18 @@ Login (password verify + session create) is orchestrated in the **API** layer (`
 | --- | --- | --- |
 | **`service.go`** | Constructor | `NewService(db, logger, dataDir, encKey)` |
 | **`user_service.go`** | Users and password reset | `RegisterUser`, `UpdateUserRole`, `SetUserActiveStatus`, `UpdateUserPassword`, `ChangeOwnPassword`, `GeneratePasswordResetToken`, `ResetPassword` |
-| **`avatar_service.go`** | Profile pictures on disk | `SetAvatar`, `RemoveAvatar`, `AvatarAbsolutePath` |
+| **`avatar_service.go`** | Profile pictures on disk. A missing picture is `ErrNoAvatar` (not found), an unknown size `ErrInvalidAvatarSize` (invalid), and an unusable upload is passed through from `imageutil` | `SetAvatar`, `RemoveAvatar`, `AvatarAbsolutePath` |
 | **`avatar_image.go`** | Crop / resize / JPEG (decoding and type sniffing in `backend/internal/imageutil`) | `processAvatarSizes` (96/256/512/1024) |
 | **`two_factor_service.go`** | TOTP, email codes, recovery codes, organization policy | `BeginTOTPSetup`, `ConfirmTOTPSetup`, `DisableTwoFactor`, `SecondFactorMethods`, `VerifySecondFactor`, `IssueEmailCode`, `RegenerateRecoveryCodes`, `ResetTwoFactor`, `SetTwoFactorPolicy` |
 | **`two_factor_store.go`** | Unexported 2FA SQL | `getTwoFactorRecord`, `advanceTwoFactorStepRecord`, … |
 | **`break_glass.go`** | Host-only admin recovery (no HTTP route) | `BreakGlassResetAdmin`, `ListAdmins` |
-| **`session_service.go`** | Refresh sessions | `CreateSession`, `ValidateSession`, `RevokeSession`, `RevokeOtherUserSessions`, `RevokeAllUserSessions`, `RevokeAllSessions`, `StartSessionsCleanupTask` |
+| **`session_service.go`** | Refresh sessions | `CreateSession`, `CreateSessionWithLifetime` (demo sessions: 4 hours), `ValidateSession`, `RevokeSession`, `RevokeOtherUserSessions`, `RevokeAllUserSessions`, `RevokeAllSessions`, `StartSessionsCleanupTask` |
 | **`store.go`** | Unexported SQL | `createUserRecord`, `getSessionRecord`, … |
 | **`password.go`** | Hashing / rules | `HashPassword`, `ValidatePassword` |
 | **`token.go`** | PASETO access tokens and 2FA challenge tokens | `GenerateAccessToken`, `GenerateTwoFactorChallenge` |
 | **`rbac.go`** | Role → scopes | `HasScope` |
 | **`bootstrap.go`** | Default admin | `EnsureAdminUser` |
-| **`model.go`** | Types and constants | `User` (includes `has_avatar`, `avatar_content_hash`), `Session`, `ScopeAdminTools` (`admin:integrity`) |
+| **`model.go`** | Types and constants | `User` (includes `has_avatar`, `avatar_content_hash`), `PublicUser` (how other users appear outside user administration: id, display name, avatar), `Session`, `ScopeAdminTools` (`admin:integrity`) |
 
 ## Usage Examples
 

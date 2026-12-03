@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
+	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 )
 
 // currentVersionStateSQL is a version's current state: its newest state row, with
@@ -38,7 +39,7 @@ func getSOPByIDRecord(db audit.DBTX, id string) (*SOP, error) {
 		&s.ID, &s.Title, &createdAt, &archivedAt,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("sop not found: %s", id)
+		return nil, errkind.New(errkind.NotFound, "sop not found: %s", id)
 	}
 	if err != nil {
 		return nil, err
@@ -97,7 +98,7 @@ func requireSOPActiveRecord(db audit.DBTX, sopID string) error {
 	var archived int
 	err := db.QueryRow(`SELECT archived_at IS NOT NULL FROM sops WHERE id = ?`, sopID).Scan(&archived)
 	if err == sql.ErrNoRows {
-		return fmt.Errorf("sop not found: %s", sopID)
+		return errkind.New(errkind.NotFound, "sop not found: %s", sopID)
 	}
 	if err != nil {
 		return err
@@ -406,26 +407,6 @@ func hasReleaseCandidateForSOPRecord(db audit.DBTX, sopID string) (bool, error) 
 	return n > 0, nil
 }
 
-// hasAnotherReleaseCandidateForSOPRecord reports whether a different version (not excludeVersionID) is RC.
-func hasAnotherReleaseCandidateForSOPRecord(db audit.DBTX, sopID, excludeVersionID string) (bool, error) {
-	var n int
-	err := db.QueryRow(`
-		SELECT COUNT(*) FROM sop_versions v
-		WHERE v.sop_id = ? AND v.id != ?
-		  AND (
-			SELECT state FROM sop_version_states
-			WHERE sop_version_id = v.id
-			ORDER BY created_at DESC, rowid DESC
-			LIMIT 1
-		  ) = ?
-	`, sopID, excludeVersionID, StateRC).Scan(&n)
-	if err != nil {
-		return false, err
-	}
-	return n > 0, nil
-}
-
-// Replace your existing getSOPVersionByIDRecord with this:
 func getSOPVersionByIDRecord(db audit.DBTX, id string) (*SOPVersion, error) {
 	const query = `
         SELECT v.id, v.sop_id, v.version, v.content_path, v.content_hash, v.change_summary, v.created_at,
@@ -439,7 +420,7 @@ func getSOPVersionByIDRecord(db audit.DBTX, id string) (*SOPVersion, error) {
 		&s.ID, &s.SOPID, &s.Version, &s.ContentPath, &s.ContentHash, &s.ChangeSummary, &createdAt, &s.Status,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("sop version not found: %s", id)
+		return nil, errkind.New(errkind.NotFound, "sop version not found: %s", id)
 	}
 	if err != nil {
 		return nil, err
@@ -668,7 +649,7 @@ func getSOPAssetByIDRecord(db audit.DBTX, id string) (*SOPAsset, error) {
 		&s.ID, &s.SOPID, &s.Filename, &s.ContentPath, &s.ContentHash, &createdAt,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("sop not found: %s", id)
+		return nil, errkind.New(errkind.NotFound, "sop not found: %s", id)
 	}
 	if err != nil {
 		return nil, err
@@ -741,7 +722,7 @@ func getSOPAcknowledgmentByIDRecord(db audit.DBTX, id string) (*SOPAcknowledgmen
 		&s.ID, &s.SOPVersionID, &s.UserID, &s.AcknowledgmentType, &createdAt,
 	)
 	if err == sql.ErrNoRows {
-		return nil, fmt.Errorf("sop acknowledgment not found: %s", id)
+		return nil, errkind.New(errkind.NotFound, "sop acknowledgment not found: %s", id)
 	}
 	if err != nil {
 		return nil, err
@@ -785,8 +766,7 @@ func getSOPAcknowledgmentsWithUserBySOPVersionIDRecord(db audit.DBTX, sopVersion
 	const query = `
         SELECT 
             a.id, a.sop_version_id, a.user_id, a.ack_type, a.created_at,
-            u.id, u.display_name, u.email, u.role_id, u.is_active,
-            u.avatar_path, u.avatar_content_hash, u.created_at
+            u.id, u.display_name, u.avatar_path, u.avatar_content_hash
         FROM sop_acknowledgments a
         JOIN users u ON a.user_id = u.id
         WHERE a.sop_version_id = ? 
@@ -803,7 +783,6 @@ func getSOPAcknowledgmentsWithUserBySOPVersionIDRecord(db audit.DBTX, sopVersion
 	for rows.Next() {
 		var r SOPAcknowledgmentWithUser
 		var ackCreatedAt string
-		var userCreatedAt string
 		var avatarPath, avatarHash sql.NullString
 
 		err := rows.Scan(
@@ -817,12 +796,8 @@ func getSOPAcknowledgmentsWithUserBySOPVersionIDRecord(db audit.DBTX, sopVersion
 			// Nested User fields
 			&r.User.ID,
 			&r.User.DisplayName,
-			&r.User.Email,
-			&r.User.Role,
-			&r.User.IsActive,
 			&avatarPath,
 			&avatarHash,
-			&userCreatedAt,
 		)
 		if err != nil {
 			return nil, err
@@ -830,7 +805,6 @@ func getSOPAcknowledgmentsWithUserBySOPVersionIDRecord(db audit.DBTX, sopVersion
 
 		// Parse time strings back to time.Time objects
 		r.CreatedAt, _ = time.Parse(time.RFC3339Nano, ackCreatedAt)
-		r.User.CreatedAt, _ = time.Parse(time.RFC3339Nano, userCreatedAt)
 		if avatarPath.Valid && avatarPath.String != "" {
 			r.User.HasAvatar = true
 			if avatarHash.Valid {
@@ -998,7 +972,7 @@ func getSignatureStatusByUserIDRecord(db audit.DBTX, userID string) ([]UserSigna
 	for rows.Next() {
 		var s UserSignatureStatus
 		var lastSignDate sql.NullString
-		
+
 		err := rows.Scan(
 			&s.SOPID,
 			&s.Title,

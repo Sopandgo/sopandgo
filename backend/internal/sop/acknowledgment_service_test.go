@@ -1,10 +1,11 @@
 package sop_test
 
 import (
-	"strings"
+	"errors"
 	"testing"
 	"time"
 
+	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/testenv"
 )
@@ -19,7 +20,7 @@ func TestService_AddAcknowledgment(t *testing.T) {
 
 	// 1. Setup
 	sopID, _ := env.SOPService.RegisterSOP("Ack Test SOP", &authorID)
-	v1ID, _, err := env.SOPService.RegisterSOPVersion(sopID, "Content", "Updated procedure", &authorID)
+	v1ID, _, err := env.SOPService.RegisterSOPVersion(sopID, "Content", "Updated procedure", authorID)
 	if err != nil {
 		t.Fatalf("Failed to register version: %v", err)
 	}
@@ -28,11 +29,11 @@ func TestService_AddAcknowledgment(t *testing.T) {
 	// Reader sign-off is allowed only after the version is published.
 
 	_, err = env.SOPService.AddAcknowledgment(v1ID, readerID, sop.AckTypeRead)
-	if err == nil || !strings.Contains(err.Error(), "conflict:") {
+	if !errors.Is(err, errkind.Conflict) {
 		t.Fatalf("Expected unpublished reader ack to be rejected, got: %v", err)
 	}
 
-	if err := env.SOPService.TransitionVersionState(v1ID, sop.StateRC, authorID); err != nil {
+	if err := env.SOPService.PromoteSOPVersion(v1ID, authorID); err != nil {
 		t.Fatalf("Failed to promote version: %v", err)
 	}
 	if _, err := env.SOPService.ApproveSOPVersion(v1ID, authorID); err != nil {
@@ -40,7 +41,7 @@ func TestService_AddAcknowledgment(t *testing.T) {
 	}
 
 	_, err = env.SOPService.AddAcknowledgment(v1ID, readerID, sop.AckTypeApproved)
-	if err == nil || !strings.Contains(err.Error(), "conflict:") {
+	if !errors.Is(err, errkind.Conflict) {
 		t.Fatalf("Expected direct approver ack to be rejected, got: %v", err)
 	}
 
@@ -59,8 +60,8 @@ func TestService_AddAcknowledgment(t *testing.T) {
 	if err == nil {
 		t.Fatal("Expected AddAcknowledgment to fail on duplicate user/type/version combination")
 	}
-	if !strings.Contains(err.Error(), "conflict: already acknowledged") {
-		t.Errorf("Expected conflict: already acknowledged, got: %v", err)
+	if !errors.Is(err, errkind.Conflict) {
+		t.Errorf("Expected a conflict for a duplicate acknowledgment, got: %v", err)
 	}
 }
 
@@ -74,12 +75,12 @@ func TestService_GetAcknowledgments(t *testing.T) {
 
 	// 1. Setup SOP and Version
 	sopID, _ := env.SOPService.RegisterSOP("Multi-Ack SOP", &authorID)
-	v1ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "Content", "Updated procedure", &authorID)
+	v1ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "Content", "Updated procedure", authorID)
 
 	time.Sleep(15 * time.Millisecond)
 
 	// Transition to Published so the reader can "read" it
-	env.SOPService.TransitionVersionState(v1ID, sop.StateRC, authorID)
+	env.SOPService.PromoteSOPVersion(v1ID, authorID)
 	time.Sleep(15 * time.Millisecond)
 
 	_, err := env.SOPService.ApproveSOPVersion(v1ID, authorID)
@@ -126,17 +127,17 @@ func TestService_GetAcknowledgments(t *testing.T) {
 		t.Errorf("Expected 3 detailed acks, got %d", len(detailedAcks))
 	}
 
-	// Verify the SQL JOIN actually mapped the user email into the nested struct correctly
-	foundReaderEmail := false
+	// Verify the SQL JOIN mapped the signer into the nested public user
+	foundReader := false
 	for _, ack := range detailedAcks {
 		if ack.UserID == readerID {
-			foundReaderEmail = true
-			if ack.User.Email != "reader200@demo.local" {
-				t.Errorf("SQL JOIN failed: Expected email 'reader200@demo.local', got %q", ack.User.Email)
+			foundReader = true
+			if ack.User.ID != readerID || ack.User.DisplayName == "" {
+				t.Errorf("SQL JOIN failed: got user %+v", ack.User)
 			}
 		}
 	}
-	if !foundReaderEmail {
+	if !foundReader {
 		t.Error("Did not find the reader's detailed acknowledgment in the JOIN results")
 	}
 }
@@ -151,12 +152,12 @@ func TestService_GetSignatureStatusByUser(t *testing.T) {
 
 	// 1. Setup SOP and Version
 	sopID, _ := env.SOPService.RegisterSOP("Status SOP", &authorID)
-	v1ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "V1 Content", "Updated procedure", &authorID)
+	v1ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "V1 Content", "Updated procedure", authorID)
 
 	time.Sleep(15 * time.Millisecond)
 
 	// Publish V1
-	env.SOPService.TransitionVersionState(v1ID, sop.StateRC, authorID)
+	env.SOPService.PromoteSOPVersion(v1ID, authorID)
 	_, err := env.SOPService.ApproveSOPVersion(v1ID, authorID)
 	if err != nil {
 		t.Fatalf("Approve V1 failed: %v", err)
@@ -191,8 +192,8 @@ func TestService_GetSignatureStatusByUser(t *testing.T) {
 	}
 
 	// Create and Publish V2
-	v2ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "V2 Content", "Updated procedure", &authorID)
-	env.SOPService.TransitionVersionState(v2ID, sop.StateRC, authorID)
+	v2ID, _, _ := env.SOPService.RegisterSOPVersion(sopID, "V2 Content", "Updated procedure", authorID)
+	env.SOPService.PromoteSOPVersion(v2ID, authorID)
 	if _, err := env.SOPService.ApproveSOPVersion(v2ID, authorID); err != nil {
 		t.Fatalf("Approve V2 failed: %v", err)
 	}

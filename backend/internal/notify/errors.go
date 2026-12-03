@@ -1,10 +1,17 @@
 package notify
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/sopandgo/sopandgo/backend/internal/errkind"
+)
 
 var (
 	// ErrKeyMissing is returned when saving or sending requires SECRET_ENCRYPTION_KEY but it is unset.
 	ErrKeyMissing = errors.New("SECRET_ENCRYPTION_KEY is not set or invalid")
+
+	// ErrSilenced is returned by SendTest on a silenced service (demo mode).
+	ErrSilenced = errors.New("notifications are switched off on this instance")
 
 	// ErrNotConfigured is returned when a channel is enabled but credentials are missing.
 	ErrNotConfigured = errors.New("integration channel is not configured")
@@ -20,4 +27,8 @@ var (
 
 	// ErrInvalidEvent is returned when an unknown notification event type is provided.
 	ErrInvalidEvent = errors.New("invalid notification event type")
+
+	// ErrInvalidURL refuses a Slack, Gotify or webhook URL that is malformed or
+	// uses the wrong scheme. The message says which form is required.
+	ErrInvalidURL = errkind.New(errkind.Invalid, "invalid integration URL")
 )

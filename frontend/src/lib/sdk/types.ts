@@ -99,8 +99,22 @@ export interface Acknowledgment {
     created_at: string;
 }
 
+/**
+ * Another user as non-admin responses show them: id, name and picture only.
+ * Field names match `User`.
+ */
+export interface PublicUser {
+    /** UUID v4 */
+    id: string;
+    display_name: string;
+    /** True when the user has uploaded a profile picture */
+    has_avatar: boolean;
+    /** Content hash of the current picture; use as a cache-busting `v` value */
+    avatar_content_hash?: string;
+}
+
 export interface AcknowledgmentWithUser extends Acknowledgment {
-    user: User;
+    user: PublicUser;
 }
 
 // 1. Define the specific failure shapes
@@ -138,6 +152,106 @@ export interface AdminIntegrity {
     audit: AdminAuditIntegritySection;
     versions: AdminSOPIntegritySection;
     assets: AdminSOPIntegritySection;
+    /** Present once audit anchoring has been used. */
+    anchoring?: AnchorCheckReport;
+}
+
+export type AnchorFindingStatus =
+    | 'tampered'
+    | 'bad_receipt'
+    | 'missing_from_server'
+    | 'receipt_differs'
+    | 'not_uploaded'
+    | 'replaced_by_restore';
+
+export interface AnchorFinding {
+    source: 'server' | 's3';
+    event_id: number;
+    tip_hash: string;
+    gen_time?: string;
+    s3_key?: string;
+    status: AnchorFindingStatus;
+    /** problem fails the scan; explained needs review; warning weakens protection. */
+    severity: 'problem' | 'explained' | 'warning';
+    detail: string;
+}
+
+export interface AuditChainFailure {
+    event_id: number;
+    error: string;
+}
+
+export interface AnchorCheckReport {
+    enabled: boolean;
+    anchors: number;
+    s3_receipts: number;
+    ok: number;
+    problems: number;
+    explained: number;
+    warnings: number;
+    findings: AnchorFinding[];
+    known_broken: AuditChainFailure[];
+    object_lock?: boolean;
+    s3_error?: string;
+}
+
+export interface AuditAnchor {
+    id: number;
+    event_id: number;
+    tip_hash: string;
+    hash_version: number;
+    gen_time: string;
+    tsa_url: string;
+    s3_key: string;
+    created_at: string;
+}
+
+export type AuditAnchoringAuth = 'none' | 'basic' | 'bearer';
+
+export interface AuditAnchoringStatus {
+    enabled: boolean;
+    tsa_url: string;
+    auth_type: AuditAnchoringAuth;
+    username: string;
+    secret_set: boolean;
+    /** Go duration, e.g. `1h0m0s`. */
+    interval: string;
+    fingerprint?: string;
+    subject?: string;
+    instance_id?: string;
+    /** Unknown until anchoring was switched on or a scan ran. */
+    object_lock?: boolean;
+    last_anchor?: AuditAnchor;
+    anchors: number;
+    pending_uploads: number;
+    last_attempt_utc?: string;
+    last_error?: string;
+    next_run_utc?: string;
+}
+
+export interface AuditAnchoringInput {
+    enabled: boolean;
+    tsa_url: string;
+    auth_type: AuditAnchoringAuth;
+    username: string;
+    /** Empty keeps the stored password or token. */
+    secret: string;
+    interval: string;
+    /** For TSAs that send only their own certificate. */
+    pinned_ca_pem?: string;
+    repin?: boolean;
+    confirm_fingerprint?: string;
+    accept_broken?: number[];
+}
+
+/** What a test request to the TSA found; shown for the admin to confirm. */
+export interface AuditAnchoringProbe {
+    fingerprint: string;
+    subject: string;
+    pinned_ca_pem: string;
+    object_lock: boolean;
+    broken_rows: AuditChainFailure[];
+    already_known: number;
 }
 
 export interface SOPAsset {
@@ -275,6 +389,8 @@ export interface AuditLogResponse {
 export interface AuditFilterOptionsResponse {
     event_types: string[];
     entity_types: string[];
+    /** Users who appear as actors in the log, by id and display name only */
+    actors: { id: string; display_name: string }[];
 }
 
 /** Admin GET /admin/settings/email (no secrets); same shape as legacy /admin/settings/smtp */
@@ -302,7 +418,10 @@ export type IntegrationEvent =
     | 'sop_rejected'
     | 'backup_s3_failed'
     | 'integrity_check_failed'
-    | 'break_glass_used';
+    | 'break_glass_used'
+    | 'audit_anchor_failed'
+    | 'audit_anchoring_changed'
+    | 'backup_restored';
 
 export interface PublicIntegrationChannel {
     enabled: boolean;
@@ -318,6 +437,17 @@ export interface PublicIntegrationSettings {
     gotify: PublicIntegrationChannel;
     webhook: PublicIntegrationChannel;
     known_events: IntegrationEvent[];
+}
+
+/** Error reporting to Sentry or GlitchTip (Settings → Error reporting). */
+export interface ErrorReportingSettings {
+    enabled: boolean;
+    /** Not a secret: it only allows sending events (docs/adr/0004). */
+    dsn: string;
+    environment: string;
+    browser_enabled: boolean;
+    /** Empty until first saved. */
+    updated_at: string;
 }
 
 export interface AdminCreateUserResponse {

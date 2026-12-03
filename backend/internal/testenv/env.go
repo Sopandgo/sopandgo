@@ -3,7 +3,6 @@ package testenv
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -12,28 +11,54 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
+	"github.com/sopandgo/sopandgo/backend/internal/errreport"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
+	"github.com/sopandgo/sopandgo/backend/internal/objectstore"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
 )
 
 // Env holds all your initialized services for testing.
 type Env struct {
-	Store          *storage.Storage
-	AuditLogger    *audit.Logger
-	AuthService    *auth.Service
-	SOPService     *sop.Service
-	MailService    *mail.Service
-	SMTPSettings   *mail.SMTPSettingsStore
-	Branding       *branding.Service
-	API            *api.Server
-	MockMailSender *MockMailSender
+	Store        *storage.Storage
+	AuditLogger  *audit.Logger
+	AuthService  *auth.Service
+	SOPService   *sop.Service
+	MailService  *mail.Service
+	SMTPSettings *mail.SMTPSettingsStore
+	Branding     *branding.Service
+	// Notify fans out to the integrations saved in IntegrationSettings.
+	Notify              *notify.Service
+	IntegrationSettings *notify.SettingsStore
+	API                 *api.Server
+	MockMailSender      *MockMailSender
+	// ObjectStore is the bucket "Back up now" and the connection test reach.
+	ObjectStore *objectstore.Memory
+	// ErrorReporting is off until a test saves settings for it.
+	ErrorReporting *errreport.Service
 	DataDir        string
 	Ctx            context.Context
 }
 
-func New(t *testing.T) *Env {
+// Option changes how New builds the environment.
+type Option func(*options)
+
+type options struct {
+	demoMode bool
+}
+
+// WithDemoMode builds the API with DEMO_MODE on.
+func WithDemoMode() Option {
+	return func(o *options) { o.demoMode = true }
+}
+
+func New(t *testing.T, opts ...Option) *Env {
+	var o options
+	for _, opt := range opts {
+		opt(&o)
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -82,30 +107,43 @@ func New(t *testing.T) *Env {
 	notifyService := notify.NewService(integrationSettings, auditLogger)
 
 	config := api.Config{
-		Origin: "http://testenv.local",
+		Origin:   "http://testenv.local",
+		DemoMode: o.demoMode,
 	}
 	backupService := backup.NewService(store.DB, dataDir, "test", storage.LatestSchemaVersion())
 
 	s3Settings := backup.NewS3SettingsStore(store.DB, testEncKey)
-	// Never started: API tests read status and settings but do not upload.
-	s3Scheduler := backup.NewS3Scheduler(backupService, auditLogger)
+	// Never started: API tests run "Back up now" against the in-memory bucket.
+	objectStore := objectstore.NewMemory("lab")
+	s3Scheduler := backup.NewS3Scheduler(backupService, s3Settings, objectStore.Opener(), auditLogger)
 
 	brandingService := branding.NewService(store.DB, auditLogger)
 
 	apiServer := api.New(config, auditLogger, authService, sopService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
 
+	errorReporting, err := errreport.NewService(store.DB, errreport.Options{Release: "test"})
+	if err != nil {
+		t.Fatalf("failed to initialize error reporting: %v", err)
+	}
+	t.Cleanup(errorReporting.Close)
+	apiServer.SetErrorReporting(errorReporting)
+
 	return &Env{
-		Store:          store,
-		AuditLogger:    auditLogger,
-		AuthService:    authService,
-		SOPService:     sopService,
-		MailService:    mailService,
-		SMTPSettings:   smtpSettingsStore,
-		Branding:       brandingService,
-		API:            apiServer,
-		MockMailSender: mockSender,
-		DataDir:        dataDir,
-		Ctx:            ctx,
+		Store:               store,
+		AuditLogger:         auditLogger,
+		AuthService:         authService,
+		SOPService:          sopService,
+		MailService:         mailService,
+		SMTPSettings:        smtpSettingsStore,
+		Branding:            brandingService,
+		Notify:              notifyService,
+		IntegrationSettings: integrationSettings,
+		API:                 apiServer,
+		MockMailSender:      mockSender,
+		ObjectStore:         objectStore,
+		ErrorReporting:      errorReporting,
+		DataDir:             dataDir,
+		Ctx:                 ctx,
 	}
 }
 
@@ -117,7 +155,7 @@ func (e *Env) SeedTestUser(t *testing.T, userID, email, role string) {
 		VALUES (?, 'Test User', ?, 'dummy-hash', ?, 1, '2026-01-01T00:00:00Z')
 	`
 	_, err := e.Store.DB.Exec(query, userID, email, role)
-	if err != nil && !strings.Contains(err.Error(), "UNIQUE constraint failed") {
+	if err != nil && !storage.IsUniqueViolation(err) {
 		t.Fatalf("Failed to seed test user: %v", err)
 	}
 }

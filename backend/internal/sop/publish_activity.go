@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
 )
 
@@ -22,15 +23,12 @@ func (s *Service) readVersionContent(v *SOPVersion) (string, error) {
 // DiffSOPVersion compares versionID to another version of the same SOP.
 // againstVersionID empty selects the previous published version, or the previous version if none is published.
 func (s *Service) DiffSOPVersion(sopID, versionID, againstVersionID string) (*VersionDiff, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	current, err := getSOPVersionByIDRecord(s.db, versionID)
 	if err != nil {
 		return nil, err
 	}
 	if current.SOPID != sopID {
-		return nil, fmt.Errorf("sop version not found: %s", versionID)
+		return nil, errkind.New(errkind.NotFound, "sop version not found: %s", versionID)
 	}
 
 	baseID := againstVersionID
@@ -54,7 +52,7 @@ func (s *Service) DiffSOPVersion(sopID, versionID, againstVersionID string) (*Ve
 		return nil, err
 	}
 	if base.SOPID != sopID {
-		return nil, fmt.Errorf("comparison version is not part of this SOP")
+		return nil, errkind.New(errkind.NotFound, "comparison version is not part of this SOP")
 	}
 
 	oldContent, err := s.readVersionContent(base)
@@ -77,9 +75,6 @@ func (s *Service) DiffSOPVersion(sopID, versionID, againstVersionID string) (*Ve
 }
 
 func (s *Service) ListRecentPublishes(limit int) ([]PublishedActivity, error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
 	if limit <= 0 {
 		limit = 12
 	}

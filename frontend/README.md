@@ -9,8 +9,10 @@ SvelteKit 3 + Svelte 5 application (Node adapter in production). UI uses Tailwin
 | `npm run dev` | Local dev server |
 | `npm run build` | Production build |
 | `npm run preview` | Preview production build |
-| `npm run check` | `svelte-check` (requires env such as `BACKEND_URL` where used) |
+| `npm run check` | `svelte-check --tsgo`, type checking with TypeScript 7 (requires env such as `BACKEND_URL` where used) |
 | `npm test` | Vitest |
+
+Two TypeScript versions are installed on purpose. `@typescript/native` is an alias for TypeScript 7, which `npm run check` uses. `typescript` stays on 6 because SvelteKit and `svelte-check` still need its JavaScript API and do not accept 7 as a peer dependency.
 
 ## Layout: creating a new SOP version
 

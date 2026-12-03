@@ -1,7 +1,7 @@
 # Security Model
 
 This document describes the security assumptions, guarantees, and limitations of
-sopandgo.
+SOPandGO.
 
 It is intended to help users understand **what the system protects against**, **what
 it does not**, and **how responsibility is shared** between the software and the
@@ -48,7 +48,7 @@ Key properties:
 - **Dual-Token System:** The system uses short-lived access tokens (5 minutes) and server-tracked refresh tokens. Refresh tokens can be revoked by an admin.
 - **Password Reset Tokens:** Resets are handled via high-entropy, one-time-use tokens sent via email. These tokens are hashed in the database and deleted immediately upon use ("Burn-After-Reading").
 - **Password change needs the current password:** Changing the password from account settings asks for the current one. Someone who finds a session left open on a shared PC cannot use it to lock the owner out. Reset links do not ask for it, because the one-time token already proves identity.
-- **Brute-Force Protection:** Login, Password Reset, and the signed-in password change are protected by strict IP-based rate limiting to prevent credential guessing attacks.
+- **Brute-Force Protection:** Login, Password Reset, and the signed-in password change are protected by strict IP-based rate limiting to prevent credential guessing attacks. Password sign-in is also limited per account: after ten failed attempts at one email address, from any number of addresses, that account gets one more attempt a minute. Only failures count, and unknown email addresses are limited the same way, so the limit does not reveal which accounts exist. The trade-off is that someone who knows a user's email address can keep that user from signing in by sending wrong passwords. They cannot get in, and the user's sessions stay valid. Behind an outer reverse proxy, the limits apply per visitor only when the proxy is listed in `TRUSTED_PROXIES`; an address in that list can choose the address it is limited as, so list only the proxy.
 - **Administrative Recovery:** Admins can trigger password resets.
 - **Two-factor authentication:** Each user can add an authenticator app (TOTP, RFC 6238). When a second factor applies, the server asks for a code after a correct password, before it creates a session. A code is accepted once; replaying it fails. One password step opens at most one session, even if more valid codes are presented. Setting up, replacing, or turning off 2FA needs the current password. The TOTP secret is sealed with `SECRET_ENCRYPTION_KEY`, so 2FA cannot be turned on without that key, and a leaked database or backup alone does not reveal the secrets.
 - **Organization policy (required second factor):** An admin chooses one of three levels under **Settings → General → Security**:
@@ -87,7 +87,8 @@ Access to SOPs and administrative actions is controlled by **roles** and **scope
 - **Enforcement:** Authorization decisions are made server-side. Client-side state is never treated as authoritative.
 - **Immediate account checks:** Deactivating a user or changing their role takes effect on the next API request. The server loads the account and rejects inactive users. It authorizes with the role stored in the database, not the role copied into the access token.
 - **Auditability:** Every change to a user's role or status is logged in the audit trail.
-- **Roles in practice:** `admin` has full tools (including audit log APIs). `approver` / `editor` / `viewer` cover the publish and read loop. `auditor` is a reserved role with SOP read access; the admin Audit Logs UI and APIs remain admin-only in 1.0.
+- **Roles in practice:** `admin` has full tools (including audit log APIs). `approver` / `editor` / `viewer` cover the publish and read loop. `auditor` reads SOPs without signing them and reads the audit log (`audit:read`), with the same filters as admins. Auditors cannot open any other part of administration (sessions, users, settings, integrity, backups).
+- **Other users:** Responses outside user administration show other people by public fields only: id, display name and profile picture. Email, role, 2FA status and creation date appear only in user administration (`/api/admin/users`) and in each user's own `/api/auth/me`.
 - **Archiving SOPs:** Only approvers and admins (`sop:sign:approver`) archive or unarchive an SOP, and archiving requires a reason that goes into the audit log. Archiving hides an SOP and blocks changes to it on the server; it deletes no content, version, signature or audit record, and any signed-in user can still read the SOP. It is not a way to withdraw information from people who could already read it.
 - **Profile pictures:** Each signed-in user may upload or remove their own picture. Uploads are type-checked (JPEG/PNG/WebP), size-capped (5 MB), and re-encoded to small JPEGs on disk. Any authenticated user can fetch another user's processed avatar the same way they can see display names in acknowledgment lists. Pictures are **not** a confidentiality boundary beyond the existing signed-in access model.
 
@@ -110,6 +111,19 @@ Admins may configure instance-level destinations (Slack Incoming Webhooks, Gotif
 - **Trust the destination:** anyone who can administer the instance can point notifications at an arbitrary HTTPS endpoint. Treat that as equivalent to other admin powers (mail settings, user invites).
 - **Best-effort delivery:** failed notification sends are audited (`notification_failed`) and do not undo publish/promote/reject.
 - **Not a bot platform:** Incoming Webhooks / HTTP push only — no OAuth Slack apps, slash commands, or interactive components.
+
+## Error reporting
+
+An admin can send unexpected errors to Sentry or GlitchTip under **Settings → Error reporting** (see [Deployment → Error reporting](../ops/deployment.md#error-reporting-sentry-glitchtip) and [ADR 0004](../adr/0004-error-reporting-configured-by-admins.md)). It is off by default and has no environment variable.
+
+- **Admin-controlled and audited:** only admins can turn it on, change it, or send a test event. Each change is audited as `error_reporting_settings_updated`, each test as `error_reporting_test_sent`. The audit log records the DSN's host and project, not the DSN.
+- **What is sent:** for the Go API, panics and 5xx responses (except 502, a failed service the admin configured, and 503); for the SvelteKit server, and for browsers when that separate switch is on, unexpected errors. An event holds the error type and message, the stack trace, the route pattern (`GET /api/sops/{sopID}`, `/(app)/sops/[id]`), the HTTP method and status, the SOPandGO version and the environment.
+- **What is never sent:** names, email addresses, IP addresses, cookies, tokens, headers, request bodies, query strings, SOP content or breadcrumbs. The SDKs are configured to collect none of it, and every event is scrubbed again before it leaves.
+- **What can still leak:** error messages and panic values are sent as they are. A message that includes an ID, a file name or a value the user typed sends it too. Treat the Sentry or GlitchTip project as holding operational data about the lab.
+- **The DSN is public while reporting is on.** `GET /api/error-reporting/config` returns it without a session, because the SvelteKit server reads it there and browsers need it. A DSN only allows sending events to one project; anyone who can reach the instance can send noise to it.
+- **Browser reporting** is a separate switch, off by default. When it is on, every page carries the DSN and browsers load the Sentry script and send their errors directly, so the Sentry or GlitchTip server sees each browser's IP address, as with any web request.
+- **Kept across a restore:** restoring a backup keeps the running instance's settings, so a lab's errors never go to the project named in another instance's backup.
+- **Not on the public demo:** the demo's admin area is closed and its database is wiped at every start, so it never reports errors.
 
 ## Branding
 
@@ -141,10 +155,45 @@ SOPandGO distinguishes between **content** and **metadata**:
 - **Database Metadata:** Metadata, acknowledgments, and audit events are stored in a database.
 - **Integrity Verification:** For each SOP version, a content hash is recorded. The system can detect if files have been modified outside the application.
 - **Tamper-Evident Audit Logs:** Audit logs are cryptographically linked using a SHA-256 hash chain. Any modification or deletion of a past log entry breaks the chain, making tampering detectable via built-in verification tools.
+- **Referential Integrity:** Every database connection enforces foreign keys, so a new acknowledgment, lifecycle state or audit entry cannot point at a user, SOP or version that does not exist. Older releases enforced them on only one pooled connection, and SQLite does not re-check existing rows. At startup the backend logs a `WARNING` for each table that still holds such orphan rows. It does not repair them or refuse to start.
 - **Proactive Verification of SOPs:** The Service Layer re-verifies SHA-256 hashes during retrieval of full SOP summaries and Audit Logs to ensure that what the user sees is exactly what was originally committed to disk.
 - **On-Demand Checks:** Any signed-in user can re-check a single version or asset file from the SOP pages. The result is one of **verified** (hash matches), **hash mismatch** (hash differs), **missing** (file gone from disk), or **couldn't check** (the check itself failed). The check only answers for the SOP named in the request path; an asset or version from another SOP returns 404.
-- **System Scan:** Admins can run a full scan at **Admin → Integrity** (`/admin/integrity`). It re-hashes every version and asset and verifies the audit hash chain. Each run is written to the audit log, and a failed run sends `integrity_check_failed` to enabled integrations. The scan runs only when an admin starts it; nothing schedules it.
+- **System Scan:** Admins can run a full scan at **Admin → Integrity** (`/admin/integrity`). It re-hashes every version and asset and verifies the audit hash chain. When audit anchoring is used, it also checks every anchor receipt (see below). Each run is written to the audit log, and a failed run sends `integrity_check_failed` to enabled integrations. The scan runs only when an admin starts it; nothing schedules it.
+- **Personal data in the audit log:** sign-in events (successful and failed sign-ins, failed second-factor and current-password checks) record the visitor's IP address and browser (user agent), and failed sign-ins record the email address that was tried. Behind an outer proxy, the address is the visitor only when the proxy is listed in `TRUSTED_PROXIES`; otherwise it is the proxy's address. Like every audit entry, these cannot be edited or deleted later without breaking the hash chain. Labs that must account for personal data, for example under the GDPR, should cover the audit log in their records. Releases before this one stored the container's internal address (`127.0.0.1`) and `node` instead of the visitor's.
+- **What the row hash covers:** rows written since migration v30 (hash version 2) cover the event type, entity type, entity ID, actor, payload, time, and the previous row's hash, as length-prefixed fields. Older rows (version 1) do not cover the entity type or the actor, so who performed an older action is not protected by the chain. Events that create a SOP version, add an asset, or record an acknowledgment carry the content hash of the file, so the chain also commits to SOP content.
 
+## External anchoring of the audit log
+
+A hash chain catches an edited row, but not someone who rewrites the database and recomputes every hash after the edit. With **Settings → Audit anchoring** switched on, a Time Stamping Authority (TSA) signs the newest chain hash at a set interval (RFC 3161). The receipt is kept on the server and copied to the S3 bucket from **Settings → Backup**. After that, a rewrite of anything before the newest receipt is detectable. An auditor can check this without trusting the server: see [Verifying audit anchors](../ops/verifying-anchors.md).
+
+- **Off by default and admin-controlled.** Only the 32-byte hash leaves the server. Every switch-on, switch-off, and change is audited and sent to integrations (`audit_anchoring_changed`). Switching off first takes a final anchor.
+- **The receipt copy in S3 is what protects you.** Anyone with a shell on the host can read `SECRET_ENCRYPTION_KEY` and therefore the S3 credentials. Unless the bucket has Object Lock or the key cannot delete, that person can also delete receipts. SOPandGO warns while the bucket reports no Object Lock.
+- **The TSA is trusted.** Receipts must chain to the CA certificate pinned when anchoring was switched on. The admin confirms its fingerprint. Legal weight depends on the TSA: a qualified TSA under eIDAS gives the timestamp a legal presumption of accuracy in the EU. Any other TSA gives technical evidence. 21 CFR Part 11 does not require third-party timestamps; anchoring strengthens audit-trail evidence but is not a Part 11 control by itself.
+- **The newest rows are not covered.** Rows written since the last anchor can still be deleted without trace. The interval (default one hour) sets that window.
+- **Already-broken rows are frozen, not fixed.** If rows fail verification when anchoring is switched on, the admin must confirm them. They are recorded in an `integrity_baseline` event, and later scans report them as known.
+- **Restores are explained, not hidden.** A restore replaces the chain. SOPandGO records the overwritten and the restored tip (`backup_restored`), alerts integrations, and anchors again. The scan then lists receipts that no longer match as *replaced by a restore* for a person to review.
+
+
+## Public demo mode
+
+`DEMO_MODE=true` runs an instance as a read-only public demo (see [Deployment → Demo mode](../ops/deployment.md#demo-mode)). It is for a public demonstration only, never for a lab's data.
+
+What demo mode guarantees:
+
+- **Writes are refused in the API, not only in the UI.** A guard in front of every route answers `403 demo_read_only` to anything but a read. The only writes it lets through are opening a demo session, refreshing it and signing out. A request sent straight to `/sopandgo/api/*` is refused the same way. The guard also covers routes added later, because it wraps the whole router.
+- **Password sign-in is disabled.** Password login, both 2FA steps and password reset are refused, so the known demo passwords and `admin`/`admin` give no token. Visitors get a session only through the demo endpoint, which signs in one of two fixed accounts: the researcher (a viewer) or the auditor. It does not exist when demo mode is off.
+- **The admin area is closed** for every role, admin included, except the two audit log reads. Those still need `audit:read`. Admin reads with side effects, such as the integrity scan or the backup export, are refused too.
+- **Visitors do not see each other.** Audit log responses replace IP addresses, browsers (user agents) and email addresses with `redacted`. Stored rows are unchanged, so the hash chain still verifies.
+- **No outbound traffic from the server.** Mail and Slack, Gotify and webhook notifications are no-ops, whatever the stored settings say. If the operator configures Umami, visitors' browsers load its tracker and send it page views (paths without query strings or fragments) and two demo events.
+- **Analytics stays on the demo.** The Umami variables are ignored unless demo mode is on, so a lab instance never loads analytics, whatever its environment says.
+- **State lasts at most one reset cycle.** Every start wipes and reseeds the data directory. Demo sessions expire after 4 hours, so a leaked refresh token is short-lived even between resets.
+- **A real instance is not wiped by mistake.** The seeder wipes only a data directory carrying the `.demo-instance` marker it wrote itself, and refuses to start on any other directory that holds data.
+
+What it does not guarantee:
+
+- Reads are open to anyone who reaches the demo, including every seeded SOP, PDF and audit event (redacted). Put nothing on a demo that should not be public.
+- The per-address rate limits see the visitor only when the outer proxy is listed in `TRUSTED_PROXIES`. Otherwise they see the proxy's address, and every visitor shares one limit.
+- Demo mode does not limit read volume. Abuse protection beyond the session rate limit is the host's job.
 
 ## What SOPandGO protects against
 
@@ -155,14 +204,14 @@ SOPandGO is designed to reduce risk from:
 - Confusion regarding which SOP version was active at a specific time.
 - Unauthorized viewing of internal SOPs
 - Brute-force credential attacks.
-- Undetected tampering of audit history, although external anchoring is not enforced by SOPandGO yet.
+- Undetected tampering of audit history: the hash chain detects edits, and with audit anchoring switched on, a rewrite of history before the newest TSA receipt is detectable too.
 
 ## What SOPandGO does NOT protect against
 
 SOPandGO does **not** protect against:
 
 - A compromised host operating system on the server.
-- Malicious administrators or users with direct file/database access, although hash chained audit logs make this detectable.
+- Malicious administrators or users with direct file/database access, although hash chained audit logs make this detectable. Without audit anchoring, such a person can rewrite the log and recompute the chain undetected. With anchoring, they can still delete rows written since the last anchor, and receipts in an S3 bucket without Object Lock.
 - Someone with a shell in the container resetting an admin's sign-in with `recover-admin`. This is the intended recovery path; it is audited and alerted, not prevented.
 - Physical access to the server.
 - Institutional network breaches or 'Man-in-the-Middle' attacks between the client and the server. While the internal Caddy instance handles routing, end-to-end encryption depends on the operator correctly configuring external SSL/TLS termination.
