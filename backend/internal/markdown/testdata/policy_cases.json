@@ -1,0 +1,412 @@
+[
+  {
+    "name": "plain GFM document",
+    "markdown": "# Title\n\nParagraph with **bold** and a [link](https://example.com).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n![fig](assets/diagram.png)\n",
+    "code": null
+  },
+  {
+    "name": "mailto link",
+    "markdown": "[e](mailto:a@b.co)",
+    "code": null
+  },
+  {
+    "name": "fragment link",
+    "markdown": "[s](#section-1)",
+    "code": null
+  },
+  {
+    "name": "empty fragment",
+    "markdown": "[x](#)",
+    "code": null
+  },
+  {
+    "name": "empty mailto",
+    "markdown": "[x](mailto:)",
+    "code": null
+  },
+  {
+    "name": "asset path in any case",
+    "markdown": "[x](Assets/a.png)",
+    "code": null
+  },
+  {
+    "name": "destination with spaces around it",
+    "markdown": "[x]( https://x.org )",
+    "code": null
+  },
+  {
+    "name": "angle-bracket asset destination",
+    "markdown": "[x](<assets/a b.png>)",
+    "code": null
+  },
+  {
+    "name": "percent-encoded asset with parentheses",
+    "markdown": "[x](assets/a%20(1).png)",
+    "code": null
+  },
+  {
+    "name": "HTML inside a code span",
+    "markdown": "Use `<br>` sparingly.",
+    "code": null
+  },
+  {
+    "name": "HTML inside a fenced code block",
+    "markdown": "```\n<div>x</div>\n```\n",
+    "code": null
+  },
+  {
+    "name": "HTML inside an indented code block",
+    "markdown": "Text\n\n    <br>\n",
+    "code": null
+  },
+  {
+    "name": "less-than and greater-than in text",
+    "markdown": "a < b and c > d",
+    "code": null
+  },
+  {
+    "name": "task list",
+    "markdown": "- [ ] open\n- [x] done\n",
+    "code": null
+  },
+  {
+    "name": "strikethrough",
+    "markdown": "~~old~~ new",
+    "code": null
+  },
+  {
+    "name": "hard break with two spaces",
+    "markdown": "line one  \nline two",
+    "code": null
+  },
+  {
+    "name": "hard break with backslash",
+    "markdown": "line one\\\nline two",
+    "code": null
+  },
+  {
+    "name": "bare www link",
+    "markdown": "See www.example.com for details.",
+    "code": null
+  },
+  {
+    "name": "bare https link",
+    "markdown": "See https://example.com/a?b=c for details.",
+    "code": null
+  },
+  {
+    "name": "angle-bracket https autolink",
+    "markdown": "<https://example.com>",
+    "code": null
+  },
+  {
+    "name": "angle-bracket mailto autolink",
+    "markdown": "<mailto:a@b.co>",
+    "code": null
+  },
+  {
+    "name": "email written as a link",
+    "markdown": "[a@b.co](mailto:a@b.co)",
+    "code": null
+  },
+  {
+    "name": "PDF asset as image passes policy",
+    "markdown": "![a](assets/a.pdf)",
+    "code": null
+  },
+  {
+    "name": "https with port",
+    "markdown": "[x](http://example.com:8080/x)",
+    "code": null
+  },
+  {
+    "name": "https with encoded path",
+    "markdown": "[x](https://example.com/%E2%9C%93)",
+    "code": null
+  },
+  {
+    "name": "https with bad escape in query",
+    "markdown": "[x](https://example.com/?q=%zz)",
+    "code": null
+  },
+  {
+    "name": "escaped angle brackets",
+    "markdown": "\\<br\\>",
+    "code": null
+  },
+  {
+    "name": "destination with a space is not a link",
+    "markdown": "[x](https://exa mple.com)",
+    "code": null
+  },
+  {
+    "name": "image with external https source",
+    "markdown": "![logo](https://example.com/logo.png)",
+    "code": null
+  },
+  {
+    "name": "reference link to https",
+    "markdown": "[x][r]\n\n[r]: https://example.com\n",
+    "code": null
+  },
+  {
+    "name": "front blank lines",
+    "markdown": "\n\n\n## Purpose\n\nText.\n",
+    "code": null
+  },
+  {
+    "name": "CRLF line endings",
+    "markdown": "## Purpose\r\n\r\nText with a [link](https://example.com).\r\n",
+    "code": null
+  },
+  {
+    "name": "HTML block div",
+    "markdown": "# Hi\n\n<div>oops</div>\n",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML block script",
+    "markdown": "# Hi\n\n<script>alert(1)</script>\n",
+    "code": "raw_html"
+  },
+  {
+    "name": "inline em",
+    "markdown": "text <em>x</em> more",
+    "code": "raw_html"
+  },
+  {
+    "name": "inline br",
+    "markdown": "x <br> y",
+    "code": "raw_html"
+  },
+  {
+    "name": "self-closing br",
+    "markdown": "line<br/>next",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML comment",
+    "markdown": "<!-- c -->",
+    "code": "raw_html"
+  },
+  {
+    "name": "inline HTML comment",
+    "markdown": "text <!-- c --> more",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML in a table cell",
+    "markdown": "| a |\n|---|\n| <b>x</b> |\n",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML in a blockquote",
+    "markdown": "> quote <br> more",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML in a list item",
+    "markdown": "- item <br> more",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML in link text",
+    "markdown": "[<b>x</b>](https://x.org)",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML in heading",
+    "markdown": "## Title <small>x</small>",
+    "code": "raw_html"
+  },
+  {
+    "name": "details block",
+    "markdown": "<details>\n<summary>x</summary>\n</details>\n",
+    "code": "raw_html"
+  },
+  {
+    "name": "processing instruction",
+    "markdown": "<?php echo 1; ?>",
+    "code": "raw_html"
+  },
+  {
+    "name": "declaration",
+    "markdown": "<!DOCTYPE html>",
+    "code": "raw_html"
+  },
+  {
+    "name": "custom element inline",
+    "markdown": "text <custom-tag> more",
+    "code": "raw_html"
+  },
+  {
+    "name": "HTML after CRLF and blank lines",
+    "markdown": "\r\n\r\nText\r\n\r\n<div>x</div>\r\n",
+    "code": "raw_html"
+  },
+  {
+    "name": "javascript link",
+    "markdown": "[x](javascript:alert(1))",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "data link",
+    "markdown": "[x](data:text/html,base64)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "data image",
+    "markdown": "![x](data:image/png;base64,AAA)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "file link",
+    "markdown": "[x](file:///etc/passwd)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "ftp link",
+    "markdown": "[x](ftp://example.com)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "tel link",
+    "markdown": "[x](tel:+123)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "upper-case javascript",
+    "markdown": "[x](JAVASCRIPT:alert(1))",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "javascript autolink",
+    "markdown": "<javascript:alert(1)>",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "bare ftp link",
+    "markdown": "Get ftp://example.com/file now",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "reference to ftp",
+    "markdown": "[x][r]\n\n[r]: ftp://x\n",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "javascript with escaped percent",
+    "markdown": "[x](javascript:%zz)",
+    "code": "disallowed_scheme"
+  },
+  {
+    "name": "protocol-relative",
+    "markdown": "[x](//evil.example)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "relative file",
+    "markdown": "[x](relative.md)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "absolute path",
+    "markdown": "[x](/absolute/path)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "dot-relative path",
+    "markdown": "[x](./a.md)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "query only",
+    "markdown": "[x](?q=1)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "relative image",
+    "markdown": "![x](image.png)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "host-looking address without scheme",
+    "markdown": "[x](example.com/page)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "https without slashes",
+    "markdown": "[x](https:x.org)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "http without host",
+    "markdown": "[x](http://)",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "entity-encoded javascript",
+    "markdown": "[x](java&#115;cript:alert(1))",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "bare email",
+    "markdown": "Contact a@b.co for help.",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "email autolink",
+    "markdown": "<a@b.co>",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "reference to a relative path",
+    "markdown": "[x][r]\n\n[r]: relative.md\n",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "unused reference definition",
+    "markdown": "Text\n\n[r]: relative.md\n",
+    "code": "disallowed_url"
+  },
+  {
+    "name": "bad percent escape",
+    "markdown": "[x](%zz)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "unclosed IPv6 host",
+    "markdown": "[x](http://[::1)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "non-numeric port",
+    "markdown": "[x](http://example.com:abc)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "colon in first path segment",
+    "markdown": "[x](1a:b)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "bad escape in fragment",
+    "markdown": "[x](https://example.com/#%zz)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "bad escape in https path",
+    "markdown": "[x](https://example.com/%zz)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "space in host via angle brackets",
+    "markdown": "[x](<http://exa mple.com>)",
+    "code": "invalid_url"
+  },
+  {
+    "name": "mailto too long",
+    "markdown": "[x](mailto:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@b.co)",
+    "code": "url_too_long"
+  }
+]

@@ -37,6 +37,7 @@
         <div class="lg:col-span-2">
             <SopVersionEditor 
                 sopId={data.sop.id} 
+                sopTitle={data.sop.title}
                 assets={data.assets ?? []}
                 bind:content={documentContent}
                 {form} 

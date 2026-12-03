@@ -1,7 +1,9 @@
 package markdown
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 )
@@ -81,5 +83,46 @@ func TestValidate_contentTooLarge(t *testing.T) {
 	var pe *PolicyError
 	if !errors.As(err, &pe) || pe.Code != "content_too_large" {
 		t.Fatalf("expected content_too_large, got %v", err)
+	}
+}
+
+// policyCase is one entry of testdata/policy_cases.json. The browser draft checks
+// (frontend/src/lib/markdown/checks.test.ts) read the same file, so a rule changed
+// here without the browser mirror (or the other way round) fails a test suite.
+type policyCase struct {
+	Name     string  `json:"name"`
+	Markdown string  `json:"markdown"`
+	Code     *string `json:"code"`
+}
+
+func TestValidate_sharedPolicyCases(t *testing.T) {
+	raw, err := os.ReadFile("testdata/policy_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []policyCase
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) == 0 {
+		t.Fatal("no policy cases")
+	}
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			err := Validate(tc.Markdown)
+			if tc.Code == nil {
+				if err != nil {
+					t.Fatalf("want valid, got %v", err)
+				}
+				return
+			}
+			var pe *PolicyError
+			if !errors.As(err, &pe) {
+				t.Fatalf("want %s, got %v", *tc.Code, err)
+			}
+			if pe.Code != *tc.Code {
+				t.Fatalf("want %s, got %s (%s)", *tc.Code, pe.Code, pe.Detail)
+			}
+		})
 	}
 }

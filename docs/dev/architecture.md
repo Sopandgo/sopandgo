@@ -198,12 +198,14 @@ The route **`/dashboard`** is the default post-login destination in the SvelteKi
 
 The route **`/sops/[sop_id]/new`** composes:
 
-* **`SopVersionEditor`** — publish form, required change summary, markdown textarea, and a **Preview** tab.
+* **`SopVersionEditor`** — publish form, required change summary, markdown textarea, draft checks, and a **Preview** tab.
 * **`SopEditorAssetSidebar`** — **Import from Word** (`.docx` → markdown, when the draft is empty), asset list, and upload.
 
 Draft markdown is **`bindable`** from the page into **both** components so Word import and the textarea always share one source of truth. Submitting the editor creates a **draft** version (`createVersion`); promote and approve on the version page complete publishing.
 
 **Preview** uses the same **`MarkdownRenderer`** component as the immutable version viewer: identical markdown pipeline, `assets/…` resolution against the loaded asset list, and **`sanitizeSopHtml`** before `{@html}`. The UI uses DaisyUI **tabs** (single visible pane) so preview is not squeezed beside the source inside the main-column card.
+
+**Draft checks** (`DraftChecks` under the textarea, logic in `frontend/src/lib/markdown/checks.ts`) list problems by line while the person types, on the same 200 ms debounce as the preview and only while the **Edit** tab is shown. Blocking checks bring the server's rules forward: raw HTML, link and image addresses (`checkLinkTarget` in `links.ts` mirrors `checkDestination`, including bare email addresses, which goldmark sees without `mailto:`), the 10 MiB size limit, and `assets/…` references with no exactly matching uploaded file (the asset check in `backend/internal/sop/validate.go`). Their codes match `PolicyError.Code`. Warnings cover PDFs written as images, images without a caption, table rows whose cell count differs from the header, starter-outline hints left in the text, and a first heading that repeats the SOP title. Publish with blocking checks stops in the browser (`use:enhance` cancel), shows one error alert and moves focus to the list; the button stays enabled. The checks are advisory: the server still validates every draft, and anything they miss surfaces as the server's error on Publish. **`backend/internal/markdown/testdata/policy_cases.json`** lists example documents with the server's code (or `null`); `validate_test.go` and `checks.test.ts` both read it, so a policy rule changed on one side fails the other side's tests.
 
 ### Integrity Integration
 
