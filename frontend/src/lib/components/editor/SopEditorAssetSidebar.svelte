@@ -1,7 +1,10 @@
 <script lang="ts">
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
+    import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import { enhance } from '$app/forms';
+    import { tick } from 'svelte';
+    import { replaceDraft } from '#lib/markdown/replaceDraft.js';
     import {
         PaperclipIcon,
         CopyIcon,
@@ -15,10 +18,14 @@
     import type { SOPAsset } from '#lib/sdk/types.js';
     import type { ActionData } from '../../../routes/(app)/sops/[sop_id]/new/$types';
 
-    let { assets = [], form, content = $bindable('') }: { 
+    let { assets = [], form, content = $bindable(''), textarea, onreplace }: { 
         assets?: SOPAsset[] | null;
         form: ActionData;
         content?: string;
+        /** The editor's textarea, so a Word import replaces the draft as one undoable step. */
+        textarea?: HTMLTextAreaElement;
+        /** Called after a Word document replaced the draft. */
+        onreplace?: () => void;
     } = $props();
 
     let safeAssets = $derived(assets ?? []);
@@ -28,8 +35,12 @@
     let docxInput: HTMLInputElement | undefined = $state();
     let importing = $state(false);
     let importError = $state<string | null>(null);
+    /** A converted Word document waiting for the person to confirm the replace. */
+    let pendingImport = $state<{ fileName: string; markdown: string } | null>(null);
+    let confirmReplace = $state(false);
 
-    const canImportDocx = $derived(content.trim().length === 0);
+    /** An empty draft takes the import directly; a draft with text is replaced after asking. */
+    const draftHasText = $derived(content.trim().length > 0);
 
     function copyToClipboard(text: string) {
         navigator.clipboard.writeText(text);
@@ -37,8 +48,23 @@
 
     function openDocxPicker() {
         importError = null;
-        if (!canImportDocx) return;
         docxInput?.click();
+    }
+
+    function putDraft(markdown: string) {
+        if (textarea) replaceDraft(textarea, markdown);
+        else content = markdown;
+        onreplace?.();
+    }
+
+    async function confirmImport() {
+        const pending = pendingImport;
+        confirmReplace = false;
+        if (!pending) return;
+        // Let the dialog close and hand focus back before the textarea takes it
+        await tick();
+        putDraft(pending.markdown);
+        pendingImport = null;
     }
 
     async function onDocxSelected(ev: Event) {
@@ -47,17 +73,17 @@
         input.value = '';
         if (!file) return;
 
-        if (content.trim().length > 0) {
-            importError = m.error_import_docx_clear();
-            return;
-        }
-
         importing = true;
         importError = null;
         try {
             const { importDocxToMarkdown } = await import('#lib/utils/importDocxToMarkdown.js');
             const { markdown } = await importDocxToMarkdown(file);
-            content = markdown;
+            if (content.trim().length > 0) {
+                pendingImport = { fileName: file.name, markdown };
+                confirmReplace = true;
+            } else {
+                putDraft(markdown);
+            }
         } catch (e) {
             const msg = e instanceof Error ? e.message : m.error_import_docx_failed();
             importError = msg;
@@ -89,8 +115,8 @@
             <button
                 type="button"
                 class="btn btn-block"
-                disabled={!canImportDocx || importing}
-                title={canImportDocx ? m.editor_import_title() : m.editor_import_blocked()}
+                disabled={importing}
+                title={m.editor_import_title()}
                 onclick={openDocxPicker}
             >
                 {#if importing}
@@ -98,13 +124,8 @@
                 {:else}
                     <FileUpIcon class="w-5 h-5 shrink-0" />
                 {/if}
-                {m.editor_choose_docx()}
+                {draftHasText ? m.editor_replace_word() : m.editor_choose_docx()}
             </button>
-            {#if !canImportDocx}
-                <p class="text-xs text-base-content/70">
-                    {m.editor_clear_to_import()}
-                </p>
-            {/if}
             {#if importError}
                 <Alert type="warning" message={importError} compact />
             {/if}
@@ -209,4 +230,13 @@
     <Alert type="info" role="note" class="text-sm">
         <strong>{m.editor_tip()}</strong> {m.editor_tip_body()}
     </Alert>
+
+    <ConfirmDialog title={m.editor_replace_word_title()} bind:open={confirmReplace}>
+        <Alert type="warning" message={m.editor_replace_word_body({ name: pendingImport?.fileName ?? '' })} />
+        {#snippet confirm()}
+            <button type="button" class="btn btn-error" onclick={confirmImport}>
+                {m.editor_replace_draft()}
+            </button>
+        {/snippet}
+    </ConfirmDialog>
 </div>

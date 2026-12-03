@@ -7,11 +7,22 @@
   import Card from '#lib/components/Card.svelte';
   import CardPageHeading from '#lib/components/CardPageHeading.svelte';
   import * as m from '#lib/paraglide/messages.js';
+    import type { DraftVersion } from '#lib/markdown/draftStart.js';
 
     let { data, form }: { data: PageData, form: ActionData } = $props();
 
-    /** Shared with editor and sidebar so Word import updates the draft textarea */
-    let documentContent = $state('');
+    /**
+     * Shared with editor and sidebar so Word import updates the draft textarea.
+     * Set once: a failed publish keeps the person's text; otherwise the draft
+     * starts from the current version. `load` re-runs after an upload, and must
+     * not load the base over the person's edits, so there is no effect here.
+     */
+    // svelte-ignore state_referenced_locally
+    let documentContent = $state(form?.content ?? data.base?.content ?? '');
+    /** The version the text came from; null for an empty start or after a Word import. */
+    // svelte-ignore state_referenced_locally
+    let startedFrom = $state<DraftVersion | null>(data.base);
+    let draftTextarea = $state<HTMLTextAreaElement>();
 </script>
 
 <svelte:head>
@@ -27,7 +38,7 @@
             </CardPageHeading>
 
             <div class="flex items-center gap-2 text-base-content/70">
-                <span class="text-sm font-medium">{m.sops_new_draft()}</span> 
+                <span class="text-sm font-medium">{m.sops_new_draft()}</span>
                 <IdBadge id={data.sop.id} />
             </div>
         </div>
@@ -35,19 +46,25 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div class="lg:col-span-2">
-            <SopVersionEditor 
-                sopId={data.sop.id} 
+            <SopVersionEditor
+                sopId={data.sop.id}
                 assets={data.assets ?? []}
+                newer={data.newer}
+                baseLoadFailed={data.baseLoadFailed}
                 bind:content={documentContent}
-                {form} 
+                bind:startedFrom
+                bind:textarea={draftTextarea}
+                {form}
             />
         </div>
 
         <div>
-            <SopEditorAssetSidebar 
-                assets={data.assets ?? []} 
+            <SopEditorAssetSidebar
+                assets={data.assets ?? []}
                 bind:content={documentContent}
-                {form} 
+                textarea={draftTextarea}
+                onreplace={() => (startedFrom = null)}
+                {form}
             />
         </div>
     </div>

@@ -1,9 +1,13 @@
 <script lang="ts">
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
+    import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import { enhance } from '$app/forms';
+    import { tick } from 'svelte';
     import MarkdownRenderer from '#lib/components/MarkdownRenderer.svelte';
-    import type { SOPAsset } from '#lib/sdk/types.js';
+    import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
+    import { hasOwnEdits, type DraftVersion } from '#lib/markdown/draftStart.js';
+    import { replaceDraft } from '#lib/markdown/replaceDraft.js';
     import { EyeIcon, FilePenIcon, LoaderCircleIcon, RocketIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
 
@@ -14,12 +18,59 @@
         ok?: boolean;
     }
 
-    let { sopId, form, assets = [], content = $bindable('') }: { 
+    let {
+        sopId,
+        form,
+        assets = [],
+        newer = null,
+        baseLoadFailed = false,
+        content = $bindable(''),
+        startedFrom = $bindable(null),
+        textarea = $bindable()
+    }: {
         sopId: string;
         form: FormResult | null;
         assets?: SOPAsset[];
+        /** A newer unpublished version the person may start from instead. */
+        newer?: DraftVersion | null;
+        /** The current version's text could not be loaded; the draft starts empty. */
+        baseLoadFailed?: boolean;
         content?: string;
+        /** The version the text came from, shown under "What changed". */
+        startedFrom?: DraftVersion | null;
+        textarea?: HTMLTextAreaElement;
     } = $props();
+
+    const statusLabels: Record<SOPVersionStatus, () => string> = {
+        draft: m.status_draft,
+        rc: m.status_rc,
+        published: m.status_published,
+        rejected: m.status_rejected,
+        superseded: m.status_superseded
+    };
+    const statusLabel = (status: SOPVersionStatus) => (statusLabels[status] ?? m.status_unclear)();
+
+    /** Offer the newer version only while the draft still starts from the published one. */
+    const offerNewer = $derived(newer && startedFrom && startedFrom.id !== newer.id ? newer : null);
+    let confirmSwitch = $state(false);
+
+    function startFromNewer() {
+        if (!offerNewer) return;
+        if (hasOwnEdits(content, startedFrom?.content ?? null)) {
+            confirmSwitch = true;
+            return;
+        }
+        switchTo(offerNewer);
+    }
+
+    async function switchTo(version: DraftVersion) {
+        confirmSwitch = false;
+        // Let the dialog close and hand focus back before the textarea takes it
+        await tick();
+        if (textarea) replaceDraft(textarea, version.content);
+        else content = version.content;
+        startedFrom = version;
+    }
 
     let publishing = $state(false);
     let changeSummary = $derived(form?.change_summary ?? '');
@@ -85,7 +136,31 @@
                 <span class="label-text-alt text-base-content/70 pt-1">
                     {m.editor_change_help()}
                 </span>
+                {#if startedFrom}
+                    <span class="text-xs text-base-content/70 pt-1">
+                        {m.editor_based_on({ version: startedFrom.version, status: statusLabel(startedFrom.status) })}
+                    </span>
+                {/if}
             </label>
+
+            {#if baseLoadFailed}
+                <Alert type="warning" message={m.editor_base_load_failed()} class="shrink-0" />
+            {:else if offerNewer && startedFrom}
+                <Alert type="info" role="note" class="shrink-0">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        <span>
+                            {m.editor_newer_version({
+                                base: startedFrom.version,
+                                version: offerNewer.version,
+                                status: statusLabel(offerNewer.status)
+                            })}
+                        </span>
+                        <button type="button" class="btn btn-sm" onclick={startFromNewer}>
+                            {m.editor_start_from_version({ version: offerNewer.version })}
+                        </button>
+                    </div>
+                </Alert>
+            {/if}
 
             <div role="tablist" class="tabs tabs-boxed w-full shrink-0" aria-label={m.editor_view()}>
                 <button
@@ -120,6 +195,7 @@
                     id="sop-editor-panel-edit"
                 >
                     <textarea 
+                        bind:this={textarea}
                         id="content"
                         name="content" 
                         bind:value={content}
@@ -176,4 +252,16 @@
         </div>
     </form>
     </Card>
+
+    {#if offerNewer}
+        {@const version = offerNewer}
+        <ConfirmDialog title={m.editor_switch_title({ version: version.version })} bind:open={confirmSwitch}>
+            <Alert type="warning" message={m.editor_switch_body({ version: version.version })} />
+            {#snippet confirm()}
+                <button type="button" class="btn btn-error" onclick={() => switchTo(version)}>
+                    {m.editor_replace_draft()}
+                </button>
+            {/snippet}
+        </ConfirmDialog>
+    {/if}
 </div>
