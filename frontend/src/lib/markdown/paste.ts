@@ -1,11 +1,12 @@
-import type { Edit } from './edits';
+import { insertBlock, type Edit, type TextState } from './edits';
 import { pastedHtmlToSopMarkdown } from './htmlToMarkdown';
 import { fromTsv, serializeTable } from './tables';
 
 /*
  * Smart paste and drop in the draft editor (docs/dev/architecture.md → Draft
  * editor and preview). These functions decide what a paste or a drop becomes;
- * SopVersionEditor only wires the events to them and to DraftEditor.
+ * DraftPaste (components/editor/draftPaste.svelte.ts) only wires the textarea's
+ * events to them and to DraftEditor.
  */
 
 /** The parts of a DataTransfer that paste reads (plain objects in tests). */
@@ -102,6 +103,29 @@ export function droppedFileKind(file: File): 'image' | 'pdf' | null {
 	}
 	if (file.type === 'application/pdf' || ext === 'pdf') return 'pdf';
 	return null;
+}
+
+/** Dropped files, split into the ones the editor uploads (`droppedFileKind`) and the ones it refuses. */
+export function sortDroppedFiles(files: readonly File[]): { accepted: File[]; refused: File[] } {
+	const accepted: File[] = [];
+	const refused: File[] = [];
+	for (const file of files) (droppedFileKind(file) ? accepted : refused).push(file);
+	return { accepted, refused };
+}
+
+/** A paste that `classifyPaste` turned into markdown. */
+export type ConvertedPasteDecision = Extract<PasteDecision, { kind: 'table' | 'html' }>;
+
+/**
+ * Where a converted paste goes: a table, or anything with more than one line, is
+ * set off as its own block (`insertBlock`); one line replaces the selection, with
+ * the caret after it.
+ */
+export function convertedPasteEdit(s: TextState, decision: Pick<ConvertedPasteDecision, 'kind' | 'markdown'>): Edit {
+	if (decision.kind === 'table' || decision.markdown.includes('\n')) return insertBlock(s, decision.markdown);
+	const from = Math.min(s.start, s.end);
+	const caret = from + decision.markdown.length;
+	return { from, to: Math.max(s.start, s.end), insert: decision.markdown, selectStart: caret, selectEnd: caret };
 }
 
 /** A converted paste: where it went, what was written and the clipboard's plain text. */

@@ -10,8 +10,13 @@ function blocking(markdown: string) {
 
 describe('htmlToSopMarkdown', () => {
 	it('writes headings, lists and bold the way the Word import does', () => {
-		const md = htmlToSopMarkdown('<h2>Materials</h2><ul><li>Gloves</li><li><b>Goggles</b></li></ul>');
+		const md = htmlToSopMarkdown('<h1>Materials</h1><ul><li>Gloves</li><li><b>Goggles</b></li></ul>');
 		expect(md).toBe('## Materials\n\n-   Gloves\n-   **Goggles**');
+	});
+
+	it('never writes a # title heading: every heading moves down one level, up to ######', () => {
+		const md = htmlToSopMarkdown('<h1>A</h1><h2>B</h2><h3>C</h3><h4>D</h4><h5>E</h5><h6>F</h6>');
+		expect(md).toBe('## A\n\n### B\n\n#### C\n\n##### D\n\n###### E\n\n###### F');
 	});
 
 	it('escapes text that would otherwise read as raw HTML', () => {
@@ -29,7 +34,7 @@ describe('pastedHtmlToSopMarkdown', () => {
 
 	it('converts headings, lists and bold from a web page', () => {
 		const md = pastedHtmlToSopMarkdown(
-			'<html><head><style>p{color:red}</style></head><body><!--StartFragment--><h3>Steps</h3><ol><li>Tare the balance.</li><li>Weigh <strong>8 g</strong> NaCl.</li></ol><!--EndFragment--></body></html>'
+			'<html><head><style>p{color:red}</style></head><body><!--StartFragment--><h2>Steps</h2><ol><li>Tare the balance.</li><li>Weigh <strong>8 g</strong> NaCl.</li></ol><!--EndFragment--></body></html>'
 		);
 		expect(md).toBe('### Steps\n\n1.  Tare the balance.\n2.  Weigh **8 g** NaCl.');
 	});
@@ -44,7 +49,7 @@ describe('pastedHtmlToSopMarkdown', () => {
 
 	it('drops pasted images, which are not uploaded files', () => {
 		const md = pastedHtmlToSopMarkdown(
-			'<h2>Setup</h2><p>Before <img src="data:image/png;base64,AAAA" alt="x"> <img src="https://example.org/a.png" alt="photo">after</p>'
+			'<h1>Setup</h1><p>Before <img src="data:image/png;base64,AAAA" alt="x"> <img src="https://example.org/a.png" alt="photo">after</p>'
 		)!;
 		expect(md).toBe('## Setup\n\nBefore after');
 	});

@@ -1,5 +1,6 @@
 import { Lexer, type Token, type Tokens } from 'marked';
 import type { SOPAsset } from '#lib/sdk/types.js';
+import type { Edit } from './edits';
 import { checkLinkTarget } from './links';
 import { parseTable, splitRow } from './tables';
 
@@ -87,6 +88,25 @@ export function checkDraft(text: string, options: CheckDraftOptions = {}): Check
         .map((check, index) => ({ check, index }))
         .sort((a, b) => levelRank(a.check) - levelRank(b.check) || a.check.line - b.check.line || a.index - b.index)
         .map(({ check }) => check);
+}
+
+/**
+ * A fix's offsets refer to the text that was checked. When the text has changed
+ * since, this finds the same check (code, line and fix kind) in a fresh run.
+ */
+export function matchingFix(check: Check, fresh: readonly Check[]): CheckFix | undefined {
+    return fresh.find((c) => c.code === check.code && c.line === check.line && c.fix?.kind === check.fix?.kind)?.fix;
+}
+
+/**
+ * What a Fix button does: apply the edit with the caret after the inserted text,
+ * or, for `add_caption`, open the image dialog with the cursor inside the image
+ * (just after `![`), so it edits that image.
+ */
+export function fixAction(fix: CheckFix): { kind: 'edit'; edit: Edit } | { kind: 'caption'; at: number } {
+    if (fix.kind === 'add_caption') return { kind: 'caption', at: fix.from + 2 };
+    const caret = fix.from + fix.insert.length;
+    return { kind: 'edit', edit: { from: fix.from, to: fix.to, insert: fix.insert, selectStart: caret, selectEnd: caret } };
 }
 
 /** Offset of the first character of a 1-based line, for moving the cursor there. */

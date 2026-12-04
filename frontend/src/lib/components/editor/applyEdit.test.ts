@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { applyEdit } from './applyEdit';
+import { applyEdit, textStateOf } from './applyEdit';
 
 function textarea(value: string): HTMLTextAreaElement {
     const el = document.createElement('textarea');
@@ -103,5 +103,14 @@ describe('applyEdit', () => {
         expect(exec).not.toHaveBeenCalled();
         expect(input).not.toHaveBeenCalled();
         expect([el.selectionStart, el.selectionEnd]).toEqual([2, 5]);
+    });
+});
+
+describe('textStateOf', () => {
+    it('reads the text and the selection, which a blurred textarea keeps', () => {
+        const el = textarea('Mix well.');
+        el.setSelectionRange(4, 8);
+        el.blur();
+        expect(textStateOf(el)).toEqual({ text: 'Mix well.', start: 4, end: 8 });
     });
 });

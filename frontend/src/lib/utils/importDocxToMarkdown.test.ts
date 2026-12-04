@@ -4,6 +4,11 @@ import { mammothHtmlToSopMarkdown } from './importDocxToMarkdown';
 import { wordTableHtml } from './importDocxToMarkdown.fixtures';
 
 describe('mammothHtmlToSopMarkdown', () => {
+	it('writes Word Heading 1 as ## and Heading 2 as ###, never a # title heading', () => {
+		const md = mammothHtmlToSopMarkdown('<h1>Purpose</h1><p>Why.</p><h2>Details</h2>');
+		expect(md).toBe('## Purpose\n\nWhy.\n\n### Details');
+	});
+
 	it('does not leave raw <table> HTML when the table has no GFM header row', () => {
 		const md = mammothHtmlToSopMarkdown(wordTableHtml.headerless);
 		expect(md.toLowerCase()).not.toContain('<table');

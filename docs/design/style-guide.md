@@ -30,6 +30,7 @@ Never write it as SOP and GO, SOP & GO, SOP+GO, SopAndGo, Sopandgo, SOPANDGO, or
 ## Voice
 
 - Sentence case everywhere: headings, buttons, badges, menu items ("Release candidate", "Verify file", not "Verify File").
+- Name files by what people call them. The editor's upload button is "Upload file", not "Upload Asset": "asset" is the code's word, and the button takes any file.
 - Address the reader as "you": "You are all caught up." Name the action and its object: "Sign the latest published version of each SOP below."
 - Plain and specific. "Out of date — new version published" beats "Attention needed!".
 - One exclamation mark is allowed: the dashboard greeting ("Good morning, {name}!"). Nowhere else.

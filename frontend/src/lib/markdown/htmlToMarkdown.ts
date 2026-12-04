@@ -1,5 +1,6 @@
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
+import { escapeHtml } from '#lib/htmlAttribute.js';
 import { checkDraft } from './checks';
 import { checkLinkTarget } from './links';
 import { fromHtmlTable, serializeTable } from './tables';
@@ -29,6 +30,15 @@ function createTurndownForSop(): TurndownService {
 		replacement(content) {
 			const c = content.replace('\n\n', '\n');
 			return '\n\n' + c + '\n\n';
+		}
+	});
+	// The page shows the SOP title, so nothing writes a `#` heading: <h1> becomes `##`,
+	// <h2> `###`, and so on, capped at `######`.
+	turndown.addRule('sopHeadingsOneLevelDown', {
+		filter: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'],
+		replacement(content, node) {
+			const level = Math.min(6, Number(node.nodeName.charAt(1)) + 1);
+			return '\n\n' + '#'.repeat(level) + ' ' + content + '\n\n';
 		}
 	});
 	// Text such as "the <br> tag" would otherwise be raw HTML in the markdown.
@@ -98,10 +108,6 @@ function cellInnerToPlain(inner: string): string {
 		.trim();
 }
 
-function escapeHtmlText(text: string): string {
-	return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
 /** Innermost &lt;td&gt;/&lt;th&gt; first (no nested table cells), for Node / tests without DOMParser. */
 function flattenTableCellsRegex(html: string): string {
 	let cur = html;
@@ -113,7 +119,7 @@ function flattenTableCellsRegex(html: string): string {
 				return full;
 			}
 			const plain = cellInnerToPlain(inner);
-			return `<${tag}${attrs ?? ''}>${escapeHtmlText(plain)}</${tag}>`;
+			return `<${tag}${attrs ?? ''}>${escapeHtml(plain)}</${tag}>`;
 		});
 	}
 	return cur;
@@ -183,8 +189,9 @@ function insertMissingGfmTableSeparators(markdown: string): string {
 }
 
 /**
- * HTML (from Mammoth or the clipboard) as SOP markdown: headings `##`, `-` bullets,
- * fenced code, and every table as a pipe table with one line per row.
+ * HTML (from Mammoth or the clipboard) as SOP markdown: each heading one level down
+ * (`<h1>` is `##`, `<h2>` is `###`, capped at `######`; never a `#` title heading),
+ * `-` bullets, fenced code, and every table as a pipe table with one line per row.
  */
 export function htmlToSopMarkdown(html: string): string {
 	const tableSafe = flattenTableCells(html);

@@ -1,4 +1,9 @@
-import type { Edit } from '#lib/markdown/edits.js';
+import type { Edit, TextState } from '#lib/markdown/edits.js';
+
+/** The textarea's text and selection, which the pure edit functions read (a blurred textarea keeps its selection). */
+export function textStateOf(el: HTMLTextAreaElement): TextState {
+    return { text: el.value, start: el.selectionStart, end: el.selectionEnd };
+}
 
 /**
  * Writes an edit into the textarea and sets the selection it asks for.

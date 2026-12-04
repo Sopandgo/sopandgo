@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { applyEdit } from '#lib/components/editor/applyEdit.js';
+import { applyEdit, textStateOf } from '#lib/components/editor/applyEdit.js';
 import type { DraftUploadResult } from '#lib/components/editor/uploadDraftAsset.js';
 import { insertBlock, type Edit, type TextState } from '#lib/markdown/edits.js';
 import { assetHref, fileLinkEdit, imageMarkdown, linkMarkdown } from '#lib/markdown/links.js';
@@ -42,7 +42,7 @@ export class DraftEditor {
     /** The draft's text and selection now (a blurred textarea keeps its selection). */
     current(): TextState | null {
         const el = this.textarea;
-        return el ? { text: el.value, start: el.selectionStart, end: el.selectionEnd } : null;
+        return el ? textStateOf(el) : null;
     }
 
     /** Opens the link dialog on the selection (the toolbar passes the state it read). */
@@ -79,11 +79,7 @@ export class DraftEditor {
         await this.reveal();
         const el = this.textarea;
         if (!el) return;
-        const state: TextState = {
-            text: el.value,
-            start: selection?.start ?? el.selectionStart,
-            end: selection?.end ?? el.selectionEnd
-        };
+        const state: TextState = { ...textStateOf(el), ...selection };
         el.focus();
         applyEdit(el, edit(state));
     }

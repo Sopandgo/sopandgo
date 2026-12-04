@@ -1,4 +1,4 @@
-import { applyEdit } from '#lib/components/editor/applyEdit.js';
+import { applyEdit } from './applyEdit';
 
 /**
  * Replace the whole draft in the editor's textarea with `text` as one step the

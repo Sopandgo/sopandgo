@@ -4,7 +4,7 @@
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import ListRow from '#lib/components/ListRow.svelte';
     import { tick } from 'svelte';
-    import { replaceDraft } from '#lib/markdown/replaceDraft.js';
+    import { replaceDraft } from '#lib/components/editor/replaceDraft.js';
     import {
         PaperclipIcon,
         FileIcon,

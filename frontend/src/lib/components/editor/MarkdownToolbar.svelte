@@ -24,7 +24,7 @@
 
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { applyEdit } from '#lib/components/editor/applyEdit.js';
+    import { applyEdit, textStateOf } from '#lib/components/editor/applyEdit.js';
     import TableSizePicker from '#lib/components/editor/TableSizePicker.svelte';
     import ToolbarMenu from '#lib/components/editor/ToolbarMenu.svelte';
     import { continueList } from '#lib/markdown/edits.js';
@@ -155,10 +155,6 @@
         return shortcut ? m.editor_toolbar_shortcut({ label, shortcut }) : label;
     }
 
-    function currentState(el: HTMLTextAreaElement): TextState {
-        return { text: el.value, start: el.selectionStart, end: el.selectionEnd };
-    }
-
     /**
      * Runs a toolbar action on the textarea and leaves focus there with the
      * selection the Edit asks for. Exported for features that insert from
@@ -166,7 +162,7 @@
      */
     export function run(action: ToolbarAction) {
         if (!textarea) return;
-        const state = currentState(textarea);
+        const state = textStateOf(textarea);
         const opener = action === 'link' ? onlink : action === 'image' ? onimage : action === 'table' ? ontable : undefined;
         if (opener) {
             opener(state);
@@ -186,7 +182,7 @@
     /** Inserts an empty table of the size chosen in the Table menu's picker. */
     function insertTable(size: TableSize) {
         if (!textarea) return;
-        const state = currentState(textarea);
+        const state = textStateOf(textarea);
         textarea.focus();
         applyEdit(textarea, insertTableEdit(state, size, (n) => m.editor_toolbar_table_column({ number: n })));
     }
@@ -202,7 +198,7 @@
             if (action === 'enter') {
                 // 229: a key that an input method (IME) is still composing.
                 if (e.keyCode === 229) return;
-                const edit = continueList(currentState(el));
+                const edit = continueList(textStateOf(el));
                 if (!edit) return;
                 e.preventDefault();
                 applyEdit(el, edit);
@@ -345,7 +341,7 @@
                             onmore={ontable && textarea
                                 ? () => {
                                       close();
-                                      if (textarea) ontable?.(currentState(textarea));
+                                      if (textarea) ontable?.(textStateOf(textarea));
                                   }
                                 : undefined}
                         />

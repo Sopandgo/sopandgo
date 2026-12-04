@@ -1,6 +1,7 @@
 import { marked, type Tokens } from 'marked';
 import type { SOPAsset } from '#lib/sdk/types.js';
 import { renderMarkedBlocks } from '#lib/markdown/previewBlocks.js';
+import { escapeHtml } from '#lib/htmlAttribute.js';
 import { sanitizeSopHtml } from '#lib/security/sanitizeSopHtml.js';
 import { assetUrl, findAsset } from '#lib/sopAssets.js';
 import * as m from '#lib/paraglide/messages.js';
@@ -11,10 +12,6 @@ import * as m from '#lib/paraglide/messages.js';
  * their caption, and `assets/…` links (a linked PDF) point at the download
  * route, both through the same lookup as the editor (findAsset).
  */
-
-function escapeHtml(s: string): string {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
 
 /**
  * `blockIdPrefix` (side-by-side draft preview) gives the first element of each

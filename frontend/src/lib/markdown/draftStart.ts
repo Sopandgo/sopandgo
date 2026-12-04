@@ -1,4 +1,5 @@
 import type { SOPVersionStatus } from '#lib/sdk/types.js';
+import { toLF } from './edits';
 
 /** A version whose text a new draft can start from (loaded by `#lib/server/draftBase`). */
 export interface DraftVersion {
@@ -17,11 +18,7 @@ export interface DraftVersion {
  */
 export function hasOwnEdits(content: string, startedFrom: string | null): boolean {
     if (startedFrom === null) return content.trim().length > 0;
-    return toLf(content) !== toLf(startedFrom);
-}
-
-function toLf(text: string): string {
-    return text.replace(/\r\n?/g, '\n');
+    return toLF(content) !== toLF(startedFrom);
 }
 
 /** What decides whether the editor shows the start choices instead of the textarea. */

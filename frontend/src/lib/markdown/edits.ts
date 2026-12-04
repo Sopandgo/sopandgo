@@ -63,7 +63,7 @@ function lineEndAt(text: string, pos: number): number {
 }
 
 /** Turns CRLF and lone CR line breaks into LF. */
-function toLF(text: string): string {
+export function toLF(text: string): string {
     return text.replace(/\r\n?/g, '\n');
 }
 

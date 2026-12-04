@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { SOPAsset } from '#lib/sdk/types.js';
-import { checkDraft, type Check } from './checks';
+import { checkDraft, fixAction, matchingFix, type Check } from './checks';
 
 interface PolicyCase {
     name: string;
@@ -282,6 +282,37 @@ describe('checkDraft fixes', () => {
 
     it('names the scheme that is not allowed', () => {
         expect(only(checkDraft('[x](tel:+123)'), 'disallowed_scheme')[0].params).toEqual({ url: 'tel:+123', scheme: 'tel' });
+    });
+});
+
+describe('matchingFix', () => {
+    it('finds the same check again in text that changed since it was checked', () => {
+        const [old] = only(checkDraft('Line one.\nA<br>B'), 'raw_html');
+        const fresh = checkDraft('Line one, longer now.\nA<br>B');
+        expect(matchingFix(old, fresh)).toEqual({ kind: 'line_break', from: 23, to: 27, insert: '\n\n' });
+    });
+
+    it('finds nothing when the problem moved to another line or is gone', () => {
+        const [old] = only(checkDraft('Line one.\nA<br>B'), 'raw_html');
+        expect(matchingFix(old, checkDraft('Line one.\n\nA<br>B'))).toBeUndefined();
+        expect(matchingFix(old, checkDraft('Line one.\nAB'))).toBeUndefined();
+    });
+});
+
+describe('fixAction', () => {
+    it('applies a text fix with the caret after the inserted text', () => {
+        expect(fixAction({ kind: 'line_break', from: 12, to: 16, insert: '\n\n' })).toEqual({
+            kind: 'edit',
+            edit: { from: 12, to: 16, insert: '\n\n', selectStart: 14, selectEnd: 14 },
+        });
+    });
+
+    it('opens the image dialog inside the image for a missing caption', () => {
+        // 'Text\n\n![](assets/ph.png)': the image starts at 6, so 8 is between `![` and `]`.
+        expect(fixAction({ kind: 'add_caption', from: 6, to: 24, insert: '![](assets/ph.png)' })).toEqual({
+            kind: 'caption',
+            at: 8,
+        });
     });
 });
 

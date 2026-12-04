@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest';
-import { classifyPaste, droppedFileKind, pastedAsPlainEdit, removePlaceholder, screenshotName, type ClipboardLike } from './paste';
+import { classifyPaste, convertedPasteEdit, droppedFileKind, pastedAsPlainEdit, removePlaceholder, screenshotName, sortDroppedFiles, type ClipboardLike } from './paste';
 
 function clipboard(data: Record<string, string>, files: File[] = []): ClipboardLike {
 	return {
@@ -67,7 +67,7 @@ describe('classifyPaste', () => {
 
 	it('converts formatted HTML and keeps the plain text for "Paste as plain text"', () => {
 		const result = classifyPaste(
-			clipboard({ 'text/plain': 'Steps\nMix well', 'text/html': '<h2>Steps</h2><p>Mix <b>well</b></p>' })
+			clipboard({ 'text/plain': 'Steps\nMix well', 'text/html': '<h1>Steps</h1><p>Mix <b>well</b></p>' })
 		);
 		expect(result).toEqual({ kind: 'html', markdown: '## Steps\n\nMix **well**', plain: 'Steps\nMix well' });
 	});
@@ -103,6 +103,46 @@ describe('droppedFileKind', () => {
 		expect(droppedFileKind(new File([], 'shot', { type: 'image/webp' }))).toBe('image');
 		expect(droppedFileKind(new File([], 'sds.pdf', { type: 'application/pdf' }))).toBe('pdf');
 		expect(droppedFileKind(new File([], 'notes.docx', { type: 'application/msword' }))).toBeNull();
+	});
+});
+
+describe('sortDroppedFiles', () => {
+	it('splits dropped files into the ones to upload and the ones refused, in drop order', () => {
+		const gel = new File([], 'gel.png', { type: 'image/png' });
+		const notes = new File([], 'notes.docx', { type: 'application/msword' });
+		const sds = new File([], 'sds.pdf', { type: 'application/pdf' });
+		const data = new File([], 'data.csv', { type: 'text/csv' });
+		expect(sortDroppedFiles([gel, notes, sds, data])).toEqual({ accepted: [gel, sds], refused: [notes, data] });
+		expect(sortDroppedFiles([])).toEqual({ accepted: [], refused: [] });
+	});
+});
+
+describe('convertedPasteEdit', () => {
+	const apply = (text: string, edit: { from: number; to: number; insert: string }) =>
+		text.slice(0, edit.from) + edit.insert + text.slice(edit.to);
+
+	it('writes one line of converted text in place of the selection, caret after it', () => {
+		const text = 'Mix XX now';
+		const edit = convertedPasteEdit({ text, start: 4, end: 6 }, { kind: 'html', markdown: '**well**' });
+		expect(edit).toEqual({ from: 4, to: 6, insert: '**well**', selectStart: 12, selectEnd: 12 });
+		expect(apply(text, edit)).toBe('Mix **well** now');
+	});
+
+	it('accepts a selection made backwards', () => {
+		const edit = convertedPasteEdit({ text: 'Mix XX now', start: 6, end: 4 }, { kind: 'html', markdown: '_a_' });
+		expect(edit).toEqual({ from: 4, to: 6, insert: '_a_', selectStart: 7, selectEnd: 7 });
+	});
+
+	it('sets off several lines of converted text as their own block', () => {
+		const text = 'Intro';
+		const edit = convertedPasteEdit({ text, start: 5, end: 5 }, { kind: 'html', markdown: '## Steps\n\nMix **well**' });
+		expect(apply(text, edit)).toBe('Intro\n\n## Steps\n\nMix **well**\n\n');
+	});
+
+	it('sets off a table as its own block', () => {
+		const text = 'Intro';
+		const edit = convertedPasteEdit({ text, start: 5, end: 5 }, { kind: 'table', markdown: '| A | B |\n| --- | --- |' });
+		expect(apply(text, edit)).toBe('Intro\n\n| A | B |\n| --- | --- |\n\n');
 	});
 });
 
