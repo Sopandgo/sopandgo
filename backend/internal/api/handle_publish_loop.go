@@ -127,6 +127,7 @@ func (s *Server) notifyVersionPublished(versionID, actorID string) {
 		}
 		if err := s.mailService.SendSOPPublishedEmail(
 			user.Email,
+			user.ID,
 			user.DisplayName,
 			sopRow.Title,
 			version.Version,

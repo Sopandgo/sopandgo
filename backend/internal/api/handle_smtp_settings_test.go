@@ -201,3 +201,28 @@ func TestAPI_SMTPSettings(t *testing.T) {
 		}
 	})
 }
+
+func TestAPI_MailSettingsRefuseAnUnusableFromAddress(t *testing.T) {
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	for _, from := range []string{"noreply", "Lab noreply@lab.example", "a@b.example\r\nBcc: x@evil.example"} {
+		rec := admin.do(http.MethodPut, "/api/admin/settings/smtp", map[string]any{
+			"host": "smtp.example.com", "port": "587", "username": "u", "password": "p", "from_address": from,
+		})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("smtp from %q: want 400, got %d %s", from, rec.Code, rec.Body.String())
+		}
+		rec = admin.do(http.MethodPut, "/api/admin/settings/resend", map[string]any{
+			"api_key": "re_x", "from_address": from,
+		})
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("resend from %q: want 400, got %d %s", from, rec.Code, rec.Body.String())
+		}
+	}
+	rec := admin.do(http.MethodPut, "/api/admin/settings/smtp", map[string]any{
+		"host": "smtp.example.com", "port": "587", "username": "u", "password": "p", "from_address": "Lab <noreply@lab.example>",
+	})
+	if rec.Code != http.StatusNoContent {
+		t.Errorf("a display name with an address should be accepted, got %d %s", rec.Code, rec.Body.String())
+	}
+}

@@ -1,0 +1,290 @@
+package api_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/mail"
+	"github.com/sopandgo/sopandgo/backend/internal/notify"
+	"github.com/sopandgo/sopandgo/backend/internal/testenv"
+)
+
+// closedAddr returns a loopback address nothing listens on, so a request to it
+// fails with a network error (which in Go carries the full request URL).
+func closedAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ln.Addr().String()
+	ln.Close()
+	return addr
+}
+
+type adminClient struct {
+	t     *testing.T
+	env   *testenv.Env
+	token string
+	ip    int
+}
+
+func newAdminClient(t *testing.T, env *testenv.Env) *adminClient {
+	t.Helper()
+	adminID := "notify-delivery-admin"
+	env.SeedTestUser(t, adminID, "notify-admin@api.local", auth.RoleAdmin)
+	token, _ := auth.GenerateAccessToken(adminID, auth.RoleAdmin)
+	return &adminClient{t: t, env: env, token: token}
+}
+
+func (c *adminClient) do(method, path string, body any) *httptest.ResponseRecorder {
+	c.t.Helper()
+	var reqBody io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		reqBody = bytes.NewReader(b)
+	}
+	req := httptest.NewRequest(method, path, reqBody)
+	c.ip++
+	req.RemoteAddr = fmt.Sprintf("203.0.113.%d:1234", c.ip%200+1)
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	c.env.API.ServeHTTP(rec, req)
+	return rec
+}
+
+func (c *adminClient) auditLog() string {
+	c.t.Helper()
+	rec := c.do(http.MethodGet, "/api/admin/audit-logs?limit=500", nil)
+	if rec.Code != http.StatusOK {
+		c.t.Fatalf("audit logs: %d %s", rec.Code, rec.Body.String())
+	}
+	return rec.Body.String()
+}
+
+func TestNotify_FailedDeliveryNeverExposesChannelSecrets(t *testing.T) {
+	const gotifyToken = "gotify-app-token-do-not-leak"
+	const slackSecret = "slackPathSecretDoNotLeak"
+
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	addr := closedAddr(t)
+
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/gotify", map[string]any{
+		"enabled": true,
+		"url":     "http://" + addr,
+		"token":   gotifyToken,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save gotify: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/slack", map[string]any{
+		"enabled":     true,
+		"webhook_url": "https://" + addr + "/services/T0/B0/" + slackSecret,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save slack: %d %s", rec.Code, rec.Body.String())
+	}
+
+	for _, channel := range []string{notify.ChannelGotify, notify.ChannelSlack} {
+		rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/"+channel+"/test", nil)
+		if rec.Code != http.StatusBadGateway {
+			t.Fatalf("%s test ping: want 502, got %d %s", channel, rec.Code, rec.Body.String())
+		}
+		for _, secret := range []string{gotifyToken, slackSecret} {
+			if strings.Contains(rec.Body.String(), secret) {
+				t.Errorf("%s test ping response exposes a secret: %s", channel, rec.Body.String())
+			}
+		}
+		if !strings.Contains(rec.Body.String(), addr) {
+			t.Errorf("%s test ping response should still name the host, got %s", channel, rec.Body.String())
+		}
+	}
+
+	log := admin.auditLog()
+	if !strings.Contains(log, "notification_failed") {
+		t.Fatalf("expected notification_failed audit entries, got %s", log)
+	}
+	for _, secret := range []string{gotifyToken, slackSecret} {
+		if strings.Contains(log, secret) {
+			t.Errorf("audit log exposes secret %q", secret)
+		}
+	}
+}
+
+func TestNotify_GotifyTokenTravelsInAHeader(t *testing.T) {
+	const gotifyToken = "gotify-header-token"
+
+	var mu sync.Mutex
+	var gotKey, gotQuery string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotKey = r.Header.Get("X-Gotify-Key")
+		gotQuery = r.URL.RawQuery
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/gotify", map[string]any{
+		"enabled": true,
+		"url":     srv.URL,
+		"token":   gotifyToken,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save gotify: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/gotify/test", nil); rec.Code != http.StatusOK {
+		t.Fatalf("gotify test ping: %d %s", rec.Code, rec.Body.String())
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if gotKey != gotifyToken {
+		t.Errorf("X-Gotify-Key: want %q, got %q", gotifyToken, gotKey)
+	}
+	if strings.Contains(gotQuery, gotifyToken) {
+		t.Errorf("token must not be in the query string, got %q", gotQuery)
+	}
+}
+
+func TestNotify_PublishNoticeAuditIsKeyedByUserNotAddress(t *testing.T) {
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if err := env.SMTPSettings.SetMailMode(mail.MailModeSMTP); err != nil {
+		t.Fatal(err)
+	}
+
+	editorID, approverID, readerID := "pn-editor", "pn-approver", "pn-reader"
+	env.SeedTestUser(t, editorID, "editor@pn.local", auth.RoleEditor)
+	env.SeedTestUser(t, approverID, "approver@pn.local", auth.RoleApprover)
+	env.SeedTestUser(t, readerID, "reader@pn.local", auth.RoleViewer)
+
+	sopID, err := env.SOPService.RegisterSOP("Audit Key SOP", &editorID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	editor := &adminClient{t: t, env: env}
+	editor.token, _ = auth.GenerateAccessToken(editorID, auth.RoleEditor)
+	approver := &adminClient{t: t, env: env, ip: 100}
+	approver.token, _ = auth.GenerateAccessToken(approverID, auth.RoleApprover)
+
+	rec := editor.do(http.MethodPost, "/api/sops/"+sopID, map[string]string{"content": "# A\n", "change_summary": "first"})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("draft: %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &created)
+	if rec := editor.do(http.MethodPost, fmt.Sprintf("/api/sops/%s/versions/%s/promote", sopID, created.ID), nil); rec.Code != http.StatusOK {
+		t.Fatalf("promote: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := approver.do(http.MethodPost, fmt.Sprintf("/api/sops/%s/versions/%s/approve", sopID, created.ID), nil); rec.Code != http.StatusOK {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = admin.do(http.MethodGet, "/api/admin/audit-logs?type=email_sent&limit=100", nil)
+	var out struct {
+		Events []struct {
+			EntityID   string `json:"entity_id"`
+			EntityType string `json:"entity_type"`
+			Payload    string `json:"payload"`
+		} `json:"events"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, ev := range out.Events {
+		if !strings.Contains(ev.Payload, "sop_published_v1") || !strings.Contains(ev.Payload, "reader@pn.local") {
+			continue
+		}
+		found = true
+		if ev.EntityID != readerID || ev.EntityType != "user" {
+			t.Errorf("publish notice audit keyed by %s %q, want user %q", ev.EntityType, ev.EntityID, readerID)
+		}
+	}
+	if !found {
+		t.Fatalf("no publish notice audit entry for the reader: %s", rec.Body.String())
+	}
+}
+
+func TestNotify_RedirectToAnotherHostNeverCarriesTheGotifyToken(t *testing.T) {
+	const gotifyToken = "gotify-redirect-token"
+
+	var mu sync.Mutex
+	var otherHostGotKey string
+	var otherHostHit bool
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		otherHostHit = true
+		otherHostGotKey = r.Header.Get("X-Gotify-Key")
+		mu.Unlock()
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer other.Close()
+	gotify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/message", http.StatusPermanentRedirect)
+	}))
+	defer gotify.Close()
+
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/gotify", map[string]any{
+		"enabled": true, "url": gotify.URL, "token": gotifyToken,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save gotify: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/gotify/test", nil)
+	if rec.Code != http.StatusBadGateway {
+		t.Errorf("a redirect to another host should fail the ping, got %d %s", rec.Code, rec.Body.String())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if otherHostHit || otherHostGotKey != "" {
+		t.Fatalf("request followed the redirect to another host (key %q)", otherHostGotKey)
+	}
+}
+
+func TestNotify_EchoedSecretsAreRedactedInEveryEncoding(t *testing.T) {
+	const pathSecret = "whPathSecret123"
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Echo the URL the way receivers do: whole, with JSON's optional "\/"
+		// escaping (PHP, Slack), and as a bare path.
+		full := "http://" + r.Host + r.URL.RequestURI()
+		w.WriteHeader(http.StatusBadRequest)
+		fmt.Fprintf(w, `{"url":"%s","escaped":"%s","path":"%s"}`,
+			full, strings.ReplaceAll(full, "/", `\/`), r.URL.Path)
+	}))
+	defer echo.Close()
+
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
+		"enabled": true, "url": echo.URL + "/hooks/" + pathSecret + "?k=" + pathSecret,
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)
+	if rec.Code != http.StatusBadGateway {
+		t.Fatalf("webhook ping: want 502, got %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), pathSecret) {
+		t.Errorf("ping response exposes the webhook URL secret: %s", rec.Body.String())
+	}
+	if strings.Contains(admin.auditLog(), pathSecret) {
+		t.Errorf("audit log exposes the webhook URL secret")
+	}
+}

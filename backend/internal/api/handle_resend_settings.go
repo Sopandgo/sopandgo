@@ -69,7 +69,7 @@ func (s *Server) handleAdminPutResendSettings(w http.ResponseWriter, r *http.Req
 		case errors.Is(err, mail.ErrSMTPKeyMissing):
 			http.Error(w, err.Error(), http.StatusPreconditionFailed)
 			return
-		case errors.Is(err, mail.ErrResendAPIKeyRequired):
+		case errors.Is(err, mail.ErrResendAPIKeyRequired), errors.Is(err, mail.ErrInvalidAddress):
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		default:

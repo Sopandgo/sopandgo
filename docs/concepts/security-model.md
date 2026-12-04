@@ -122,6 +122,8 @@ Admins may configure instance-level destinations (Slack Incoming Webhooks, Gotif
 - **Admin-controlled only:** webhook URLs and tokens are stored encrypted in SQLite; the AES key stays in the environment (`SECRET_ENCRYPTION_KEY`). APIs never return decrypted secrets.
 - **Trust the destination:** anyone who can administer the instance can point notifications at an arbitrary HTTPS endpoint. Treat that as equivalent to other admin powers (mail settings, user invites).
 - **Best-effort delivery:** failed notification sends are audited (`notification_failed`) and do not undo publish/promote/reject.
+- **Secrets stay out of errors:** a failed send is reported with the destination's scheme and host only. The Slack webhook path, Gotify token and webhook bearer are replaced before the error reaches the server log, the audit entry or the admin's test response, so the append-only audit chain never holds a credential. Gotify receives its token in the `X-Gotify-Key` header, not the URL. A redirect to another host is refused rather than followed, so no header or token reaches a server nobody configured.
+- **User text can't steer the destination:** SOP titles, change summaries and reject reasons are escaped for Slack (no `@channel`, no injected links). In email, control characters in a subject become spaces and every address is checked, so a title can't add headers such as `Bcc`.
 - **Not a bot platform:** Incoming Webhooks / HTTP push only — no OAuth Slack apps, slash commands, or interactive components.
 
 ## Error reporting

@@ -146,6 +146,30 @@ func TestChannels_HTTP(t *testing.T) {
 	}
 }
 
+func TestSlack_UserTextCannotMentionOrFormat(t *testing.T) {
+	var got struct {
+		Text string `json:"text"`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewDecoder(r.Body).Decode(&got)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	ev := Event{
+		Type:    EventSOPRejected,
+		Title:   "Rejected: <!channel> Water & Waste",
+		Message: "Reason: see <https://evil.example|here>",
+	}
+	if err := (&SlackWebhook{WebhookURL: srv.URL, Client: srv.Client()}).Notify(context.Background(), ev); err != nil {
+		t.Fatal(err)
+	}
+	want := "Rejected: &lt;!channel&gt; Water &amp; Waste\nReason: see &lt;https://evil.example|here&gt;"
+	if got.Text != want {
+		t.Fatalf("slack text:\nwant %q\ngot  %q", want, got.Text)
+	}
+}
+
 func TestService_Dispatch_RespectsSubscription(t *testing.T) {
 	store, err := storage.OpenInMemory()
 	if err != nil {

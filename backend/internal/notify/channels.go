@@ -1,11 +1,9 @@
 package notify
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -13,9 +11,29 @@ import (
 
 const defaultHTTPTimeout = 10 * time.Second
 
+// errCrossHostRedirect stops a notification from following a redirect to
+// another host, which would carry the channel's credentials (Gotify's
+// X-Gotify-Key header, a bearer token) to a server nobody configured.
+var errCrossHostRedirect = errors.New("redirect to another host refused")
+
 func httpClient() *http.Client {
-	return &http.Client{Timeout: defaultHTTPTimeout}
+	return &http.Client{
+		Timeout: defaultHTTPTimeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 10 {
+				return errors.New("too many redirects")
+			}
+			if req.URL.Host != via[0].URL.Host {
+				return errCrossHostRedirect
+			}
+			return nil
+		},
+	}
 }
+
+// slackEscaper escapes the three characters Slack treats as control
+// sequences, so an SOP title like "<!channel>" can't ping a whole channel.
+var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 // SlackWebhook posts Incoming Webhook JSON {"text": "..."}.
 type SlackWebhook struct {
@@ -26,30 +44,13 @@ type SlackWebhook struct {
 func (s *SlackWebhook) Name() string { return ChannelSlack }
 
 func (s *SlackWebhook) Notify(ctx context.Context, ev Event) error {
-	text := formatPlainText(ev)
+	text := slackEscaper.Replace(formatPlainText(ev))
 	body, err := json.Marshal(map[string]string{"text": text})
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.WebhookURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	client := s.Client
-	if client == nil {
-		client = httpClient()
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("slack webhook status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
-	}
-	return nil
+	// The whole webhook URL is the credential.
+	return postJSON(ctx, s.Client, "slack webhook", s.WebhookURL, body, nil, s.WebhookURL)
 }
 
 // Gotify posts to {baseURL}/message?token=...
@@ -78,26 +79,11 @@ func (g *Gotify) Notify(ctx context.Context, ev Event) error {
 	if err != nil {
 		return err
 	}
-	endpoint := strings.TrimRight(g.BaseURL, "/") + "/message?token=" + g.Token
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	client := g.Client
-	if client == nil {
-		client = httpClient()
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("gotify status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
-	}
-	return nil
+	// The token goes in a header, never the query string, so proxies and
+	// access logs on the way to Gotify don't record it.
+	endpoint := strings.TrimRight(g.BaseURL, "/") + "/message"
+	headers := map[string]string{"X-Gotify-Key": g.Token}
+	return postJSON(ctx, g.Client, "gotify", endpoint, body, headers, g.Token)
 }
 
 // GenericWebhook POSTs a stable JSON envelope to an arbitrary URL.
@@ -145,28 +131,12 @@ func (w *GenericWebhook) Notify(ctx context.Context, ev Event) error {
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, w.URL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
+	var headers map[string]string
 	if w.Bearer != "" {
-		req.Header.Set("Authorization", "Bearer "+w.Bearer)
+		headers = map[string]string{"Authorization": "Bearer " + w.Bearer}
 	}
-	client := w.Client
-	if client == nil {
-		client = httpClient()
-	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		b, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("webhook status %d: %s", resp.StatusCode, strings.TrimSpace(string(b)))
-	}
-	return nil
+	// A webhook URL may carry its own token in the path or query.
+	return postJSON(ctx, w.Client, "webhook", w.URL, body, headers, w.URL, w.Bearer)
 }
 
 func formatPlainText(ev Event) string {
