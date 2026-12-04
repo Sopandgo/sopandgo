@@ -37,6 +37,8 @@ A version includes:
 
 **Content** (Markdown file and assets) is never rewritten after creation. **Status** may change as the version moves through the lifecycle; those transitions are recorded in `sop_version_states`.
 
+A new version starts in the editor from the published version's text (or from the newest version's text if nothing is published yet), so the Changes view shows only what the editor changed.
+
 ---
 
 ## Version lifecycle

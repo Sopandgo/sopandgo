@@ -1,0 +1,68 @@
+{
+  "description": "Tables written by the editor's table model (frontend/src/lib/markdown/tables.ts). The frontend test checks that serializeTable(table, {pad}) writes `markdown` and that marked renders `cells`; table_shapes_test.go checks that goldmark renders the same `cells` and that the markdown passes Validate. `cells` lists the header row first, as rendered text.",
+  "cases": [
+    {
+      "name": "plain",
+      "table": { "header": ["Step", "Time"], "align": ["none", "none"], "rows": [["Mix", "5 min"], ["Spin", "10 min"]] },
+      "pad": false,
+      "markdown": "| Step | Time |\n| --- | --- |\n| Mix | 5 min |\n| Spin | 10 min |",
+      "cells": [["Step", "Time"], ["Mix", "5 min"], ["Spin", "10 min"]]
+    },
+    {
+      "name": "alignment",
+      "table": { "header": ["a", "b", "c", "d"], "align": ["none", "left", "right", "center"], "rows": [["1", "2", "3", "4"]] },
+      "pad": false,
+      "markdown": "| a | b | c | d |\n| --- | :--- | ---: | :---: |\n| 1 | 2 | 3 | 4 |",
+      "cells": [["a", "b", "c", "d"], ["1", "2", "3", "4"]]
+    },
+    {
+      "name": "pipes in text and inline code",
+      "table": { "header": ["Command", "Note"], "align": ["none", "none"], "rows": [["`ls | wc -l`", "x | y"], ["p \\| q", "C:\\\\|x"]] },
+      "pad": false,
+      "markdown": "| Command | Note |\n| --- | --- |\n| `ls \\| wc -l` | x \\| y |\n| p \\| q | C:\\\\\\|x |",
+      "cells": [["Command", "Note"], ["ls | wc -l", "x | y"], ["p | q", "C:\\|x"]]
+    },
+    {
+      "name": "short and long rows",
+      "table": { "header": ["A", "B"], "align": ["none", "none"], "rows": [["1"], ["1", "2", "3"]] },
+      "pad": false,
+      "markdown": "| A | B |\n| --- | --- |\n| 1 |  |\n| 1 | 2 | 3 |",
+      "cells": [["A", "B"], ["1", ""], ["1", "2"]]
+    },
+    {
+      "name": "newlines and empty cells",
+      "table": { "header": ["", "Note"], "align": ["none", "none"], "rows": [["line 1\nline 2", ""]] },
+      "pad": false,
+      "markdown": "|  | Note |\n| --- | --- |\n| line 1 line 2 |  |",
+      "cells": [["", "Note"], ["line 1 line 2", ""]]
+    },
+    {
+      "name": "header only",
+      "table": { "header": ["Only"], "align": ["none"], "rows": [] },
+      "pad": false,
+      "markdown": "| Only |\n| --- |",
+      "cells": [["Only"]]
+    },
+    {
+      "name": "inline formatting",
+      "table": { "header": ["Item", "Link"], "align": ["none", "none"], "rows": [["**Gloves**", "[Supplier](https://example.com/gloves)"]] },
+      "pad": false,
+      "markdown": "| Item | Link |\n| --- | --- |\n| **Gloves** | [Supplier](https://example.com/gloves) |",
+      "cells": [["Item", "Link"], ["Gloves", "Supplier"]]
+    },
+    {
+      "name": "padded",
+      "table": { "header": ["Step", "Time"], "align": ["none", "right"], "rows": [["Mix", "5 min"], ["Centrifuge at 4 °C", "10 min"]] },
+      "pad": true,
+      "markdown": "| Step               | Time   |\n| ------------------ | -----: |\n| Mix                | 5 min  |\n| Centrifuge at 4 °C | 10 min |",
+      "cells": [["Step", "Time"], ["Mix", "5 min"], ["Centrifuge at 4 °C", "10 min"]]
+    },
+    {
+      "name": "padded CJK",
+      "table": { "header": ["名前", "x"], "align": ["center", "left"], "rows": [["試薬", "abc"], ["a", ""]] },
+      "pad": true,
+      "markdown": "| 名前  | x    |\n| :---: | :--- |\n| 試薬  | abc  |\n| a     |      |",
+      "cells": [["名前", "x"], ["試薬", "abc"], ["a", ""]]
+    }
+  ]
+}

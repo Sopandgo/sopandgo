@@ -30,6 +30,7 @@ Never write it as SOP and GO, SOP & GO, SOP+GO, SopAndGo, Sopandgo, SOPANDGO, or
 ## Voice
 
 - Sentence case everywhere: headings, buttons, badges, menu items ("Release candidate", "Verify file", not "Verify File").
+- Name files by what people call them. The editor's upload button is "Upload file", not "Upload Asset": "asset" is the code's word, and the button takes any file.
 - Address the reader as "you": "You are all caught up." Name the action and its object: "Sign the latest published version of each SOP below."
 - Plain and specific. "Out of date — new version published" beats "Attention needed!".
 - One exclamation mark is allowed: the dashboard greeting ("Good morning, {name}!"). Nowhere else.
@@ -154,7 +155,7 @@ What a list or card shows when it has nothing to list; rendered through `#lib/co
 One linked item in a list inside a `Card` — an SOP, a version, an asset, a signature — with a leading icon, a title, a meta line and trailing status or actions. A new shared component replacing the duplicated rows on the dashboard and in `ListSops`, `ListSopVersions` and `ListAssociatedAssets`.
 
 **Anatomy**
-- Leading: a 40px `radius-field` tile on `base-200` with a 20px icon in `base-content-muted` (file-text for SOPs, paperclip for assets).
+- Leading: a 40px `radius-field` tile on `base-200` with a 20px icon in `base-content-muted` (file-text for SOPs, paperclip for assets). The draft editor's Assets list shows a 40px thumbnail (`object-cover`, `base-300` border) for images and a file-text (PDF) or file icon otherwise, and its trailing button (**Insert** for images, **Link** for other files, `btn-sm` with icon and word) is always visible, never on hover only.
 - Main: title in `label` (truncates on one line), meta line in `meta` / `base-content-muted`; IDs and versions in `mono-id`.
 - Tags on the meta line: at most three, then a `badge-ghost` "+N" button that shows the rest in place (its `title` names the hidden tags) and turns into "Show fewer". A tag the list is filtered by is always among the visible ones.
 - Trailing: a `StatusBadge` or `IntegrityStatus`, small actions (`btn-sm`), and a chevron when the whole row is a link. A second destination for the same item gets an icon-only `btn-square btn-ghost btn-sm` link here, never a link nested in the row's own; in the SOP list the row opens the latest version and a git-branch link opens the SOP page with all versions.
@@ -321,6 +322,25 @@ A searchable single-select field for long lists — the audit-log filters for ev
 **Behaviour**: filters as you type; Enter selects; Escape closes, then clears; an empty result shows "No matches" in `base-content-muted`. The selected value's label stays in the input; the id goes into the URL filter.
 
 **Don't**: copy-paste the three current audit-log implementations; replace all three with this one component.
+
+### Editor toolbar
+
+The formatting toolbar on the draft editor's markdown textarea (`MarkdownToolbar.svelte`). It writes markdown for people who don't know the syntax; the text stays visible and stays the source of truth.
+
+**Anatomy**: a strip on `base-200` directly above the textarea. They share one border (`border-base-content/20`, the textarea's own colour): the strip has the top radius (`radius-field`) and no bottom border, the textarea loses its top radius. Buttons are `btn btn-ghost btn-sm btn-square` with a 16px Lucide icon, an `aria-label`, and a `title` that names the shortcut ("Bold (Ctrl+B)", "⌘B" on Apple devices, the local word for Ctrl, such as "Strg"). Groups are split by a 1px `base-300` rule. Menus (Heading, More) are `menu` lists on `base-100` with a `base-300` border, `radius-box` and `shadow-overlay`. A status line under the textarea holds the draft-check summary and, from `sm`, the shortcut hint in `kbd kbd-xs`.
+
+**Groups**, in writing order:
+1. **Heading** menu with words, each shown at its size: Section, Subsection, Minor heading, Normal text. No "H2", and no `#` title heading, because the page already shows the SOP title.
+2. Bold, Italic, Strikethrough.
+3. Bulleted list, Numbered list, Checklist, Quote or note, Decrease indent, Increase indent.
+4. Link and Image open their dialogs (`LinkDialog`, `ImageDialog`: a `ConfirmDialog`-style modal with Cancel, a secondary Copy, and Insert as the only `btn-primary`); Table opens a size picker (a grid of buttons in a small non-modal popup, `aria-haspopup="dialog"`, arrow keys move the highlight, with "More options…" for the table dialog).
+5. Code, Divider.
+
+**Keyboard**: `role="toolbar"` with an `aria-label` and `aria-controls` pointing at the textarea. Roving tabindex: one Tab stop, Left and Right arrows (and Home, End) move between buttons. Menu buttons have `aria-haspopup="menu"` and `aria-expanded`; Down arrow opens, Up and Down move, Escape closes and returns focus to the button. After every action focus goes back to the textarea with the new selection. Tab is never taken inside the textarea (no keyboard trap); indent is Ctrl+] / Ctrl+[ or the toolbar.
+
+**Phone** (below `sm`): only Heading, Bold, the three lists, Image and Table stay, as icons, and the rest moves into a "More formatting" menu at the end. The strip never wraps on a phone; from `sm` it may wrap onto a second row above the text, never over it.
+
+**Don't**: use "H2", "GFM" or "Markdown" as button labels; add a button that writes raw HTML; use `btn-circle` or a filled button in the strip.
 
 ## Implementing in the app (daisyUI 5)
 

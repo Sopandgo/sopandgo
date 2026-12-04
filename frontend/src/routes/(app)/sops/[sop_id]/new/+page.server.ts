@@ -2,28 +2,37 @@ import { fail, redirect } from '@sveltejs/kit';
 import * as m from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 import type { SOPAsset } from '#lib/sdk/types.js';
+import { loadDraftBase } from '#lib/server/draftBase.js';
+import { editorViewCookieName, editorViewFromCookie } from '#lib/editorView.js';
 import {
 	messageForAssetUploadFailure,
 	messageForPublishFailure
 } from '#lib/utils/actionErrorMessages.js';
 
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, cookies }) => {
     const { sop } = await parent();
     // An archived SOP takes no new versions; its page says why
     if (sop.archive) throw redirect(303, `/sops/${sop.id}`);
     
-    let assets: SOPAsset[] = [];
-    try {
-        // Fetch assets specifically for this SOP container
-        assets = await locals.api.assets.list(sop.id);
-    } catch (e) {
-        console.error("Failed to load assets:", e);
-        assets = [];
-    }
+    const loadAssets = async (): Promise<SOPAsset[]> => {
+        try {
+            // Fetch assets specifically for this SOP container
+            return await locals.api.assets.list(sop.id);
+        } catch (e) {
+            console.error("Failed to load assets:", e);
+            return [];
+        }
+    };
 
-    return { 
+    // A new draft opens with the current version's text (docs/dev/architecture.md)
+    const [assets, draft] = await Promise.all([loadAssets(), loadDraftBase(locals.api, sop)]);
+
+    return {
         sop,
-        assets 
+        assets,
+        ...draft,
+        // Side by side or Edit, as last chosen in this browser (applies only from xl)
+        editorView: editorViewFromCookie(cookies.get(editorViewCookieName))
     };
 };
 
@@ -65,7 +74,7 @@ export const actions: Actions = {
         }
     },
 
-    // Action to Upload an Asset (called from the sidebar)
+    // Action to upload an asset (called by uploadDraftAsset: sidebar, image dialog, paste and drop)
     upload: async ({ request, locals, params }) => {
         const formData = await request.formData();
         const file = formData.get('file') as File;
@@ -77,11 +86,11 @@ export const actions: Actions = {
 
         try {
             // The SDK expects (file, sopId)
-            await locals.api.assets.upload(file, sopId);
-            
-            // We return success. SvelteKit will automatically re-run 'load',
-            // refreshing the asset list in the sidebar.
-            return { uploadSuccess: true };
+            const asset = await locals.api.assets.upload(file, sopId);
+
+            // SvelteKit re-runs 'load', refreshing the asset list. `uploaded` is the
+            // stored name, so the image dialog can select the new file.
+            return { uploadSuccess: true, uploaded: asset?.file_name ?? file.name };
 
         } catch (err) {
             console.error('Upload Error:', err);

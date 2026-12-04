@@ -1,44 +1,106 @@
 <script lang="ts">
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
-    import { enhance } from '$app/forms';
+    import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+    import ListRow from '#lib/components/ListRow.svelte';
+    import { tick } from 'svelte';
+    import { replaceDraft } from '#lib/components/editor/replaceDraft.js';
     import {
         PaperclipIcon,
-        CopyIcon,
-        FileImageIcon,
+        FileIcon,
+        FileTextIcon,
+        ImagePlusIcon,
+        LinkIcon,
         UploadIcon,
         LoaderCircleIcon,
         FileUpIcon
     } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
-    import { getLocale } from '#lib/paraglide/runtime.js';
     import type { SOPAsset } from '#lib/sdk/types.js';
-    import type { ActionData } from '../../../routes/(app)/sops/[sop_id]/new/$types';
+    import { assetKind, assetUrl, usedAssetIds, type AssetKind } from '#lib/sopAssets.js';
 
-    let { assets = [], form, content = $bindable('') }: { 
+    let {
+        assets = [],
+        content = $bindable(''),
+        textarea,
+        onreplace,
+        oninsert,
+        onupload,
+        uploading = false,
+        uploadError = null,
+        wordImport = true
+    }: {
         assets?: SOPAsset[] | null;
-        form: ActionData;
+        /** Show the Word card; hidden while the editor's start choices offer Word import. */
+        wordImport?: boolean;
         content?: string;
+        /** The editor's textarea, so a Word import replaces the draft as one undoable step. */
+        textarea?: HTMLTextAreaElement;
+        /** Called after a Word document replaced the draft. */
+        onreplace?: () => void;
+        /**
+         * A row's Insert (image) or Link (any other file) button. The page passes
+         * its insert path (DraftEditor.insertAsset); without it the rows have no button.
+         */
+        oninsert?: (asset: SOPAsset) => void;
+        /**
+         * Uploads a chosen file (the page passes DraftEditor.upload, which paste and
+         * drop use too). It does not submit a form, so typed fields keep their text.
+         */
+        onupload: (file: File) => unknown;
+        /** An upload is running (from here, a paste or a drop). */
+        uploading?: boolean;
+        /** The last upload's error, from any of those. */
+        uploadError?: string | null;
     } = $props();
 
     let safeAssets = $derived(assets ?? []);
 
-    let uploading = $state(false);
     let fileInput: HTMLInputElement;
+
+    function onFileChosen(input: HTMLInputElement) {
+        const file = input.files?.[0];
+        input.value = '';
+        if (file) void onupload(file);
+    }
     let docxInput: HTMLInputElement | undefined = $state();
     let importing = $state(false);
     let importError = $state<string | null>(null);
+    /** A converted Word document waiting for the person to confirm the replace. */
+    let pendingImport = $state<{ fileName: string; markdown: string } | null>(null);
+    let confirmReplace = $state(false);
 
-    const canImportDocx = $derived(content.trim().length === 0);
+    /** An empty draft takes the import directly; a draft with text is replaced after asking. */
+    const draftHasText = $derived(content.trim().length > 0);
 
-    function copyToClipboard(text: string) {
-        navigator.clipboard.writeText(text);
-    }
+    /** Files the draft already links to or shows, by id (same lookup as the preview). */
+    const usedIds = $derived(usedAssetIds(content, safeAssets));
+
+    const kindLabels: Record<AssetKind, () => string> = {
+        image: m.editor_asset_kind_image,
+        pdf: m.editor_asset_kind_pdf,
+        other: m.editor_asset_kind_file
+    };
 
     function openDocxPicker() {
         importError = null;
-        if (!canImportDocx) return;
         docxInput?.click();
+    }
+
+    function putDraft(markdown: string) {
+        if (textarea) replaceDraft(textarea, markdown);
+        else content = markdown;
+        onreplace?.();
+    }
+
+    async function confirmImport() {
+        const pending = pendingImport;
+        confirmReplace = false;
+        if (!pending) return;
+        // Let the dialog close and hand focus back before the textarea takes it
+        await tick();
+        putDraft(pending.markdown);
+        pendingImport = null;
     }
 
     async function onDocxSelected(ev: Event) {
@@ -47,17 +109,17 @@
         input.value = '';
         if (!file) return;
 
-        if (content.trim().length > 0) {
-            importError = m.error_import_docx_clear();
-            return;
-        }
-
         importing = true;
         importError = null;
         try {
             const { importDocxToMarkdown } = await import('#lib/utils/importDocxToMarkdown.js');
             const { markdown } = await importDocxToMarkdown(file);
-            content = markdown;
+            if (content.trim().length > 0) {
+                pendingImport = { fileName: file.name, markdown };
+                confirmReplace = true;
+            } else {
+                putDraft(markdown);
+            }
         } catch (e) {
             const msg = e instanceof Error ? e.message : m.error_import_docx_failed();
             importError = msg;
@@ -68,6 +130,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
+    {#if wordImport}
     <Card>
         <div class="card-body p-4 gap-3">
             <h3 class="flex items-center gap-2 text-lg font-semibold">
@@ -89,8 +152,8 @@
             <button
                 type="button"
                 class="btn btn-block"
-                disabled={!canImportDocx || importing}
-                title={canImportDocx ? m.editor_import_title() : m.editor_import_blocked()}
+                disabled={importing}
+                title={m.editor_import_title()}
                 onclick={openDocxPicker}
             >
                 {#if importing}
@@ -98,18 +161,14 @@
                 {:else}
                     <FileUpIcon class="w-5 h-5 shrink-0" />
                 {/if}
-                {m.editor_choose_docx()}
+                {draftHasText ? m.editor_replace_word() : m.editor_choose_docx()}
             </button>
-            {#if !canImportDocx}
-                <p class="text-xs text-base-content/70">
-                    {m.editor_clear_to_import()}
-                </p>
-            {/if}
             {#if importError}
                 <Alert type="warning" message={importError} compact />
             {/if}
         </div>
     </Card>
+    {/if}
 
     <Card>
         <div class="card-body p-4">
@@ -120,37 +179,67 @@
             
             <div class="divider my-1"></div>
 
-            {#if form?.uploadError}
-                <Alert type="error" message={form.uploadError} compact class="mb-2" />
+            {#if uploadError}
+                <Alert type="error" message={uploadError} compact class="mb-2" />
             {/if}
 
             {#if safeAssets.length > 0}
-                <ul class="flex flex-col gap-2 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
+                <ul class="list -mx-4 max-h-[400px] overflow-y-auto">
                     {#each safeAssets as asset (asset.id)}
-                        <li class="flex items-center justify-between p-2 rounded-lg hover:bg-base-200 group border border-transparent hover:border-base-300 transition-all">
-                            <div class="flex items-center gap-3 overflow-hidden">
-                                <div class="bg-base-200 p-2 rounded-md text-primary">
-                                    <FileImageIcon class="w-5 h-5" />
-                                </div>
-                                <div class="flex flex-col min-w-0">
-                                    <span class="font-medium text-sm truncate max-w-[150px]" title={asset.file_name}>
-                                        {asset.file_name}
-                                    </span>
-                                    <span class="text-xs text-base-content/70 truncate">
-                                        {new Date(asset.created_at).toLocaleDateString(getLocale())}
-                                    </span>
-                                </div>
-                            </div>
-                            
-                            <button 
-                                type="button"
-                                class="btn btn-ghost btn-xs btn-square opacity-0 group-hover:opacity-100 transition-opacity"
-                                title={m.editor_copy_link()}
-                                onclick={() => copyToClipboard(`![${asset.file_name}](assets/${encodeURIComponent(asset.file_name)})`)}
-                            >
-                                <CopyIcon class="size-4" />
-                            </button>
-                        </li>
+                        {@const kind = assetKind(asset.file_name)}
+                        <ListRow
+                            title={asset.file_name}
+                            meta={`${kindLabels[kind]()} · ${usedIds.has(asset.id) ? m.editor_asset_used() : m.editor_asset_unused()}`}
+                        >
+                            {#snippet leading()}
+                                {#if kind === 'image'}
+                                    <img
+                                        src={assetUrl(asset)}
+                                        alt=""
+                                        loading="lazy"
+                                        class="size-10 rounded-field border border-base-300 bg-base-200 object-cover"
+                                    />
+                                {:else}
+                                    <div
+                                        class="flex size-10 items-center justify-center rounded-field bg-base-200 text-base-content/70"
+                                        aria-hidden="true"
+                                    >
+                                        {#if kind === 'pdf'}
+                                            <FileTextIcon class="size-5" />
+                                        {:else}
+                                            <FileIcon class="size-5" />
+                                        {/if}
+                                    </div>
+                                {/if}
+                            {/snippet}
+                            {#snippet trailing()}
+                                {#if oninsert}
+                                    {#if kind === 'image'}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            aria-label={`${m.editor_asset_insert()} ${asset.file_name}`}
+                                            title={m.editor_asset_insert_title()}
+                                            onclick={() => oninsert(asset)}
+                                        >
+                                            <ImagePlusIcon class="size-4" aria-hidden="true" />
+                                            {m.editor_asset_insert()}
+                                        </button>
+                                    {:else}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            aria-label={`${m.editor_asset_link()} ${asset.file_name}`}
+                                            title={m.editor_asset_link_title()}
+                                            onclick={() => oninsert(asset)}
+                                        >
+                                            <LinkIcon class="size-4" aria-hidden="true" />
+                                            {m.editor_asset_link()}
+                                        </button>
+                                    {/if}
+                                {/if}
+                            {/snippet}
+                        </ListRow>
                     {/each}
                 </ul>
             {:else}
@@ -179,34 +268,26 @@
         </div>
     </Card>
     
-    <form 
-        method="POST" 
-        action="?/upload" 
-        enctype="multipart/form-data"
-        use:enhance={() => {
-            uploading = true;
-            return async ({ update }) => {
-                await update();
-                uploading = false;
-                if (fileInput) fileInput.value = ''; 
-            };
-        }}
+    <input
+        bind:this={fileInput}
+        type="file"
         class="hidden"
-    >
-        <input 
-            bind:this={fileInput}
-            type="file" 
-            name="file" 
-            accept="image/*,application/pdf"
-            onchange={(e) => {
-                 if (e.currentTarget.files?.length) {
-                     e.currentTarget.form?.requestSubmit();
-                 }
-            }}
-        />
-    </form>
+        accept="image/*,application/pdf"
+        aria-hidden="true"
+        tabindex="-1"
+        onchange={(e) => onFileChosen(e.currentTarget)}
+    />
     
     <Alert type="info" role="note" class="text-sm">
         <strong>{m.editor_tip()}</strong> {m.editor_tip_body()}
     </Alert>
+
+    <ConfirmDialog title={m.editor_replace_word_title()} bind:open={confirmReplace}>
+        <Alert type="warning" message={m.editor_replace_word_body({ name: pendingImport?.fileName ?? '' })} />
+        {#snippet confirm()}
+            <button type="button" class="btn btn-error" onclick={confirmImport}>
+                {m.editor_replace_draft()}
+            </button>
+        {/snippet}
+    </ConfirmDialog>
 </div>

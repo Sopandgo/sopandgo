@@ -56,7 +56,8 @@ function isAllowedAHref(href: string): boolean {
 	if (lower.startsWith('assets/')) {
 		return true;
 	}
-	return false;
+	// A link to an uploaded file, as MarkdownRenderer rewrites `assets/…` links.
+	return uuidParam.test(h);
 }
 
 /**
