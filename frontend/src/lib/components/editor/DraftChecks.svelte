@@ -14,12 +14,15 @@
         expanded = $bindable(false),
         onGoTo,
         onFix,
+        onEditTable,
         trailing
     }: {
         checks: Check[];
         expanded?: boolean;
         onGoTo: (check: Check) => void;
         onFix: (check: Check) => void;
+        /** Opens the table dialog for a `table_ragged` check's table. */
+        onEditTable?: (check: Check) => void;
         /** More of the status line, at its end and outside the live region (the shortcut hint). */
         trailing?: Snippet;
     } = $props();
@@ -177,6 +180,10 @@
                                 {#if check.fix}
                                     <button type="button" class="btn btn-xs" onclick={() => onFix(check)}>
                                         {fixLabels[check.fix.kind]()}
+                                    </button>
+                                {:else if check.code === 'table_ragged' && onEditTable}
+                                    <button type="button" class="btn btn-xs" onclick={() => onEditTable(check)}>
+                                        {m.editor_table_edit()}
                                     </button>
                                 {/if}
                                 <button type="button" class="btn btn-ghost btn-xs" onclick={() => onGoTo(check)}>

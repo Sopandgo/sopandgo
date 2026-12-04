@@ -25,8 +25,10 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
+    import TableSizePicker from '#lib/components/editor/TableSizePicker.svelte';
     import ToolbarMenu from '#lib/components/editor/ToolbarMenu.svelte';
     import { continueList } from '#lib/markdown/edits.js';
+    import { insertTableEdit, type TableSize } from '#lib/markdown/tableEditor.js';
     import {
         actionEdit,
         browserIsApple,
@@ -82,7 +84,10 @@
         onlink?: ToolbarDialogOpener;
         /** Image button. Without it, an image template is inserted. */
         onimage?: ToolbarDialogOpener;
-        /** Table button. Without it, a 3 × 3 table is inserted. */
+        /**
+         * The table dialog: the Table menu's "More options…" (hidden without it),
+         * and `run('table')`. Without it, `run('table')` inserts a 3 × 3 table.
+         */
         ontable?: ToolbarDialogOpener;
         extraItems?: ToolbarExtraItem[];
     } = $props();
@@ -176,6 +181,14 @@
                 tableColumn: (n) => m.editor_toolbar_table_column({ number: n })
             })
         );
+    }
+
+    /** Inserts an empty table of the size chosen in the Table menu's picker. */
+    function insertTable(size: TableSize) {
+        if (!textarea) return;
+        const state = currentState(textarea);
+        textarea.focus();
+        applyEdit(textarea, insertTableEdit(state, size, (n) => m.editor_toolbar_table_column({ number: n })));
     }
 
     // Shortcuts and list continuation on the textarea itself.
@@ -310,6 +323,32 @@
                                 </button>
                             </li>
                         {/each}
+                    {/snippet}
+                </ToolbarMenu>
+            {:else if item.id === 'table'}
+                <ToolbarMenu
+                    itemId="table"
+                    label={labels.table()}
+                    tabindex={tab('table')}
+                    popup="dialog"
+                    buttonClass="btn-square"
+                >
+                    {#snippet trigger()}
+                        <TableIcon class="size-4" aria-hidden="true" />
+                    {/snippet}
+                    {#snippet children(close)}
+                        <TableSizePicker
+                            onpick={(size) => {
+                                close();
+                                insertTable(size);
+                            }}
+                            onmore={ontable && textarea
+                                ? () => {
+                                      close();
+                                      if (textarea) ontable?.(currentState(textarea));
+                                  }
+                                : undefined}
+                        />
                     {/snippet}
                 </ToolbarMenu>
             {:else}

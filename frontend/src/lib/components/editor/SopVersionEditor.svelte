@@ -13,6 +13,7 @@
     import MarkdownToolbar, { type ToolbarExtraItem } from '#lib/components/editor/MarkdownToolbar.svelte';
     import { sopOutline } from '#lib/markdown/outline.js';
     import type { ToolbarAction } from '#lib/markdown/toolbar.js';
+    import TableTools from '#lib/components/editor/TableTools.svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
     import { checkDraft, lineStartOffset, type Check, type CheckDraftOptions } from '#lib/markdown/checks.js';
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
@@ -182,6 +183,7 @@
     const PREVIEW_DEBOUNCE_MS = 200;
 
     let draftChecks = $state<ReturnType<typeof DraftChecks> | null>(null);
+    let tableTools = $state<ReturnType<typeof TableTools> | null>(null);
     let checks = $state<Check[]>([]);
     let checksExpanded = $state(false);
     /** Set when Publish was stopped in the browser; cleared once nothing blocks any more. */
@@ -427,7 +429,14 @@
                     {/if}
                     <!-- The textarea stays in the form under the start choices; it is the posted field. -->
                     <div class:hidden={startChoices}>
-                        <MarkdownToolbar bind:this={toolbar} {textarea} controls="content" extraItems={toolbarItems} />
+                        <MarkdownToolbar
+                            bind:this={toolbar}
+                            {textarea}
+                            controls="content"
+                            extraItems={toolbarItems}
+                            ontable={(state) => tableTools?.open(state)}
+                        />
+                        <TableTools bind:this={tableTools} {textarea} />
                     </div>
                     <textarea
                         bind:this={textarea}
@@ -452,6 +461,7 @@
                             bind:expanded={checksExpanded}
                             onGoTo={goToLine}
                             onFix={applyFix}
+                            onEditTable={(check) => tableTools?.openAtLine(check.line)}
                         >
                             {#snippet trailing()}
                                 <EditorShortcutHint />
