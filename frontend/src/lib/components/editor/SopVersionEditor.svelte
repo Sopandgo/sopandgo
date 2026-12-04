@@ -3,11 +3,15 @@
     import Card from '#lib/components/Card.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import { enhance } from '$app/forms';
-    import { tick } from 'svelte';
+    import { flushSync, tick } from 'svelte';
     import MarkdownRenderer from '#lib/components/MarkdownRenderer.svelte';
     import DraftChecks from '#lib/components/editor/DraftChecks.svelte';
     import EditorShortcutHint from '#lib/components/editor/EditorShortcutHint.svelte';
+    import EditorStart from '#lib/components/editor/EditorStart.svelte';
+    import FormattingHelp from '#lib/components/editor/FormattingHelp.svelte';
     import MarkdownToolbar from '#lib/components/editor/MarkdownToolbar.svelte';
+    import { sopOutline } from '#lib/markdown/outline.js';
+    import type { ToolbarAction } from '#lib/markdown/toolbar.js';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
     import { checkDraft, lineStartOffset, type Check, type CheckDraftOptions } from '#lib/markdown/checks.js';
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
@@ -28,7 +32,9 @@
         form,
         assets = [],
         sopTitle = '',
-        outlineHints = [],
+        outlineHints = sopOutline().hints,
+        startChoices = false,
+        onstarttyping,
         newer = null,
         baseLoadFailed = false,
         content = $bindable(''),
@@ -40,8 +46,12 @@
         assets?: SOPAsset[];
         /** Shown above the editor; draft checks warn when the first heading repeats it. */
         sopTitle?: string;
-        /** Starter-outline hints that should not be published (filled in by the outline start). */
+        /** Starter-outline hints that should not be published (default: the outline's hints). */
         outlineHints?: string[];
+        /** Show the start choices in place of the empty textarea (`showStartChoices`). */
+        startChoices?: boolean;
+        /** The person started (typing, outline or Word); the page hides the start choices. */
+        onstarttyping?: () => void;
         /** A newer unpublished version the person may start from instead. */
         newer?: DraftVersion | null;
         /** The current version's text could not be loaded; the draft starts empty. */
@@ -161,6 +171,42 @@
         content = textarea.value;
         checks = runChecks(textarea.value);
     }
+
+    let toolbar = $state<ReturnType<typeof MarkdownToolbar>>();
+
+    /** Hide the start choices and focus the empty textarea at once, so a pressed key lands in it. */
+    function startTyping() {
+        flushSync(() => onstarttyping?.());
+        textarea?.focus();
+    }
+
+    /** Fill the empty draft once the textarea shows, so Ctrl+Z can take it back; select `select`. */
+    function startWith(text: string, select?: string) {
+        startTyping();
+        if (!textarea) {
+            content = text;
+            return;
+        }
+        replaceDraft(textarea, text);
+        content = textarea.value;
+        const at = select ? text.indexOf(select) : -1;
+        if (select && at >= 0) textarea.setSelectionRange(at, at + select.length);
+    }
+
+    function startWithOutline() {
+        const outline = sopOutline();
+        startWith(outline.markdown, outline.hints[0]);
+    }
+
+    /** Formatting help's Insert, Table… and Link… run the toolbar action on the textarea. */
+    async function runFromHelp(action: ToolbarAction) {
+        if (startChoices) startTyping();
+        if (editorTab !== 'edit') {
+            editorTab = 'edit';
+            await tick();
+        }
+        toolbar?.run(action);
+    }
 </script>
 
 <div class="h-full">
@@ -244,7 +290,8 @@
                 </Alert>
             {/if}
 
-            <div role="tablist" class="tabs tabs-boxed w-full shrink-0" aria-label={m.editor_view()}>
+            <div class="flex w-full shrink-0 items-center gap-2">
+            <div role="tablist" class="tabs tabs-boxed min-w-0 grow" aria-label={m.editor_view()}>
                 <button
                     type="button"
                     role="tab"
@@ -268,6 +315,8 @@
                     {m.editor_preview()}
                 </button>
             </div>
+            <FormattingHelp onrun={runFromHelp} />
+            </div>
 
             <div class="flex flex-col flex-grow min-h-0 w-full">
                 <div
@@ -276,7 +325,13 @@
                     aria-labelledby="sop-editor-tab-edit"
                     id="sop-editor-panel-edit"
                 >
-                    <MarkdownToolbar {textarea} controls="content" />
+                    {#if startChoices}
+                        <EditorStart onoutline={startWithOutline} onimport={(md) => startWith(md)} ontype={startTyping} />
+                    {/if}
+                    <!-- The textarea stays in the form under the start choices; it is the posted field. -->
+                    <div class:hidden={startChoices}>
+                        <MarkdownToolbar bind:this={toolbar} {textarea} controls="content" />
+                    </div>
                     <textarea
                         bind:this={textarea}
                         id="content"
@@ -284,12 +339,13 @@
                         aria-label={m.editor_document()}
                         bind:value={content}
                         class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none"
+                        class:hidden={startChoices}
                         placeholder={m.editor_placeholder()}
-                        required
+                        required={!startChoices}
                     ></textarea>
 
                     <!-- Status line: draft-check summary, then the shortcut hint at its end. -->
-                    <div class="pt-2">
+                    <div class="pt-2" class:hidden={startChoices}>
                         <DraftChecks
                             bind:this={draftChecks}
                             {checks}

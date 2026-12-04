@@ -7,7 +7,7 @@
   import Card from '#lib/components/Card.svelte';
   import CardPageHeading from '#lib/components/CardPageHeading.svelte';
   import * as m from '#lib/paraglide/messages.js';
-    import type { DraftVersion } from '#lib/markdown/draftStart.js';
+    import { showStartChoices, type DraftVersion } from '#lib/markdown/draftStart.js';
 
     let { data, form }: { data: PageData, form: ActionData } = $props();
 
@@ -23,6 +23,17 @@
     // svelte-ignore state_referenced_locally
     let startedFrom = $state<DraftVersion | null>(data.base);
     let draftTextarea = $state<HTMLTextAreaElement>();
+
+    /** An SOP's first version offers start choices (outline, Word, typing) while the draft is empty. */
+    let startedTyping = $state(false);
+    const startChoices = $derived(
+        showStartChoices({
+            firstVersion: data.sop.latest_version === null,
+            content: documentContent,
+            submitted: form && 'content' in form ? form.content : undefined,
+            startedTyping
+        })
+    );
 </script>
 
 <svelte:head>
@@ -52,6 +63,8 @@
                 assets={data.assets ?? []}
                 newer={data.newer}
                 baseLoadFailed={data.baseLoadFailed}
+                {startChoices}
+                onstarttyping={() => (startedTyping = true)}
                 bind:content={documentContent}
                 bind:startedFrom
                 bind:textarea={draftTextarea}
@@ -64,6 +77,7 @@
                 assets={data.assets ?? []}
                 bind:content={documentContent}
                 textarea={draftTextarea}
+                wordImport={!startChoices}
                 onreplace={() => (startedFrom = null)}
                 {form}
             />
