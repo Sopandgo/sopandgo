@@ -16,7 +16,7 @@ import {
     type Edit,
     type TextState
 } from './edits';
-import { emptyTable, serializeTable } from './tables';
+import { insertTableEdit } from './tableEditor';
 
 export type ToolbarAction =
     | 'heading2'
@@ -50,8 +50,8 @@ export interface Placeholders {
 const LINK_ADDRESS = 'https://';
 /** The asset file name a new image starts with, selected so typing replaces it. */
 const IMAGE_FILE = 'filename.png';
-const NEW_TABLE_ROWS = 2;
-const NEW_TABLE_COLUMNS = 3;
+/** The Table action without the size picker: three columns, a header and two rows. */
+const NEW_TABLE = { columns: 3, rows: 3 };
 
 function linkEdit(s: TextState, p: Placeholders): Edit {
     let start = Math.min(s.start, s.end);
@@ -74,16 +74,6 @@ function linkEdit(s: TextState, p: Placeholders): Edit {
 function imageEdit(s: TextState, p: Placeholders): Edit {
     const head = `![${p.imageCaption}](assets/`;
     return insertBlock(s, `${head}${IMAGE_FILE})`, [head.length, head.length + IMAGE_FILE.length]);
-}
-
-function tableEdit(s: TextState, p: Placeholders): Edit {
-    const table = emptyTable(NEW_TABLE_ROWS, NEW_TABLE_COLUMNS, (i) => p.tableColumn(i + 1));
-    const block = serializeTable(table);
-    // The first header cell sits right after the opening `| `.
-    const firstCell = serializeTable({ ...table, header: [table.header[0]], align: ['none'], rows: [] })
-        .split('\n')[0]
-        .slice(2, -2);
-    return insertBlock(s, block, [2, 2 + firstCell.length]);
 }
 
 // ---------------------------------------------------------------------------
@@ -229,6 +219,6 @@ export function actionEdit(s: TextState, action: ToolbarAction, p: Placeholders)
         case 'image':
             return imageEdit(s, p);
         case 'table':
-            return tableEdit(s, p);
+            return insertTableEdit(s, NEW_TABLE, p.tableColumn);
     }
 }

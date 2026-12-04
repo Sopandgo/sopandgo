@@ -12,6 +12,10 @@
         icon: Component;
         onSelect: () => void;
         phone?: boolean;
+        /** Shown only from `xl`, with its label, at the end of the row (never in "More"). */
+        xlOnly?: boolean;
+        /** The button opens a dialog (`aria-haspopup`). */
+        opensDialog?: boolean;
     }
 
     /** Opens a dialog instead of inserting a template; gets the textarea's text and selection. */
@@ -21,8 +25,10 @@
 <script lang="ts">
     import { onMount } from 'svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
+    import TableSizePicker from '#lib/components/editor/TableSizePicker.svelte';
     import ToolbarMenu from '#lib/components/editor/ToolbarMenu.svelte';
     import { continueList } from '#lib/markdown/edits.js';
+    import { insertTableEdit, type TableSize } from '#lib/markdown/tableEditor.js';
     import {
         actionEdit,
         browserIsApple,
@@ -78,7 +84,10 @@
         onlink?: ToolbarDialogOpener;
         /** Image button. Without it, an image template is inserted. */
         onimage?: ToolbarDialogOpener;
-        /** Table button. Without it, a 3 × 3 table is inserted. */
+        /**
+         * The table dialog: the Table menu's "More options…" (hidden without it),
+         * and `run('table')`. Without it, `run('table')` inserts a 3 × 3 table.
+         */
         ontable?: ToolbarDialogOpener;
         extraItems?: ToolbarExtraItem[];
     } = $props();
@@ -174,6 +183,14 @@
         );
     }
 
+    /** Inserts an empty table of the size chosen in the Table menu's picker. */
+    function insertTable(size: TableSize) {
+        if (!textarea) return;
+        const state = currentState(textarea);
+        textarea.focus();
+        applyEdit(textarea, insertTableEdit(state, size, (n) => m.editor_toolbar_table_column({ number: n })));
+    }
+
     // Shortcuts and list continuation on the textarea itself.
     $effect(() => {
         const el = textarea;
@@ -236,7 +253,7 @@
     const tab = (id: string) => (activeId === id ? 0 : -1);
     const moreItems = $derived([
         ...toolbarGroups.flat().filter((i) => !i.phone && i.id !== 'heading'),
-        ...extraItems.filter((i) => !i.phone)
+        ...extraItems.filter((i) => !i.phone && !i.xlOnly)
     ]);
 </script>
 
@@ -308,6 +325,32 @@
                         {/each}
                     {/snippet}
                 </ToolbarMenu>
+            {:else if item.id === 'table'}
+                <ToolbarMenu
+                    itemId="table"
+                    label={labels.table()}
+                    tabindex={tab('table')}
+                    popup="dialog"
+                    buttonClass="btn-square"
+                >
+                    {#snippet trigger()}
+                        <TableIcon class="size-4" aria-hidden="true" />
+                    {/snippet}
+                    {#snippet children(close)}
+                        <TableSizePicker
+                            onpick={(size) => {
+                                close();
+                                insertTable(size);
+                            }}
+                            onmore={ontable && textarea
+                                ? () => {
+                                      close();
+                                      if (textarea) ontable?.(currentState(textarea));
+                                  }
+                                : undefined}
+                        />
+                    {/snippet}
+                </ToolbarMenu>
             {:else}
                 {@const Icon = icons[item.id]}
                 {@const action = item.id}
@@ -326,14 +369,29 @@
         {/each}
     {/each}
 
-    {#if extraItems.length > 0}
+    {#if extraItems.some((i) => !i.xlOnly)}
         <span class="mx-1 hidden h-5 w-px bg-base-300 sm:block" aria-hidden="true"></span>
-        {#each extraItems as extra (extra.id)}
-            {@const Icon = extra.icon}
+    {/if}
+    {#each extraItems as extra (extra.id)}
+        {@const Icon = extra.icon}
+        {#if extra.xlOnly}
+            <button
+                type="button"
+                class="btn btn-ghost btn-sm hidden gap-1 px-2 xl:ml-auto xl:inline-flex"
+                aria-haspopup={extra.opensDialog ? 'dialog' : undefined}
+                tabindex={tab(extra.id)}
+                data-toolbar-item={extra.id}
+                onclick={extra.onSelect}
+            >
+                <Icon class="size-4" aria-hidden="true" />
+                {extra.label}
+            </button>
+        {:else}
             <button
                 type="button"
                 class="btn btn-ghost btn-sm btn-square {extra.phone ? '' : 'hidden sm:inline-flex'}"
                 aria-label={extra.label}
+                aria-haspopup={extra.opensDialog ? 'dialog' : undefined}
                 title={extra.label}
                 tabindex={tab(extra.id)}
                 data-toolbar-item={extra.id}
@@ -341,8 +399,8 @@
             >
                 <Icon class="size-4" aria-hidden="true" />
             </button>
-        {/each}
-    {/if}
+        {/if}
+    {/each}
 
     <ToolbarMenu
         itemId="more"

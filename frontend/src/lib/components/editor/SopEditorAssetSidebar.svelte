@@ -21,8 +21,10 @@
     import { assetKind, assetUrl, usedAssetIds, type AssetKind } from '#lib/sopAssets.js';
     import type { ActionData } from '../../../routes/(app)/sops/[sop_id]/new/$types';
 
-    let { assets = [], form, content = $bindable(''), textarea, onreplace, oninsert }: { 
+    let { assets = [], form, content = $bindable(''), textarea, onreplace, oninsert, wordImport = true }: {
         assets?: SOPAsset[] | null;
+        /** Show the Word card; hidden while the editor's start choices offer Word import. */
+        wordImport?: boolean;
         form: ActionData;
         content?: string;
         /** The editor's textarea, so a Word import replaces the draft as one undoable step. */
@@ -107,6 +109,7 @@
 </script>
 
 <div class="flex flex-col gap-6">
+    {#if wordImport}
     <Card>
         <div class="card-body p-4 gap-3">
             <h3 class="flex items-center gap-2 text-lg font-semibold">
@@ -144,6 +147,7 @@
             {/if}
         </div>
     </Card>
+    {/if}
 
     <Card>
         <div class="card-body p-4">

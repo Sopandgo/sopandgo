@@ -1,5 +1,6 @@
 import { marked, type Tokens } from 'marked';
 import type { SOPAsset } from '#lib/sdk/types.js';
+import { renderMarkedBlocks } from '#lib/markdown/previewBlocks.js';
 import { sanitizeSopHtml } from '#lib/security/sanitizeSopHtml.js';
 import { assetUrl, findAsset } from '#lib/sopAssets.js';
 import * as m from '#lib/paraglide/messages.js';
@@ -15,7 +16,11 @@ function escapeHtml(s: string): string {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-export function renderSopMarkdown(content: string, assets: SOPAsset[] | null | undefined): string {
+/**
+ * `blockIdPrefix` (side-by-side draft preview) gives the first element of each
+ * block an id with that prefix, so the preview can scroll to the caret's block.
+ */
+export function renderSopMarkdown(content: string, assets: SOPAsset[] | null | undefined, blockIdPrefix?: string): string {
     if (!content) return '';
 
     const renderer = new marked.Renderer();
@@ -53,6 +58,8 @@ export function renderSopMarkdown(content: string, assets: SOPAsset[] | null | u
         return defaultLink.call(this, asset ? { ...token, href: assetUrl(asset) } : token);
     };
 
-    const raw = marked.parse(content, { renderer, async: false });
+    const raw = blockIdPrefix
+        ? renderMarkedBlocks(content, (tokens) => marked.parser(tokens, { renderer, async: false }), blockIdPrefix)
+        : marked.parse(content, { renderer, async: false });
     return sanitizeSopHtml(typeof raw === 'string' ? raw : '');
 }

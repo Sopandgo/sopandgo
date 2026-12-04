@@ -1,0 +1,33 @@
+{
+  "description": "The starter outline the draft editor offers for an SOP's first version (frontend/src/lib/markdown/outline.ts). The frontend test checks that buildOutline(text) writes `markdown`, and that marked renders `blocks` (top-level elements and their text) for it and the same element sequence for every locale. outline_test.go checks that `markdown` passes Validate and that goldmark (validation, PDF) renders the same `blocks`. `checkboxes` counts the task-list checkboxes both renderers must draw.",
+  "text": {
+    "purpose": "Purpose",
+    "purposeHint": "What this procedure achieves, in one or two sentences.",
+    "scope": "Scope",
+    "scopeHint": "Who does this, where, and when it applies.",
+    "safety": "Safety",
+    "safetyHint": "Protective equipment to wear and hazards to watch for",
+    "materials": "Materials",
+    "materialsColumns": ["Item", "Amount", "Notes"],
+    "procedure": "Procedure",
+    "procedureHint": "Describe the first step",
+    "references": "References",
+    "referencesHint": "Related SOPs, safety data sheets and manuals"
+  },
+  "markdown": "## Purpose\n\n> What this procedure achieves, in one or two sentences.\n\n## Scope\n\n> Who does this, where, and when it applies.\n\n## Safety\n\n- [ ] Protective equipment to wear and hazards to watch for\n\n## Materials\n\n| Item | Amount | Notes |\n| --- | --- | --- |\n|  |  |  |\n\n## Procedure\n\n1. Describe the first step\n\n## References\n\n- Related SOPs, safety data sheets and manuals\n",
+  "blocks": [
+    { "tag": "h2", "text": "Purpose" },
+    { "tag": "blockquote", "text": "What this procedure achieves, in one or two sentences." },
+    { "tag": "h2", "text": "Scope" },
+    { "tag": "blockquote", "text": "Who does this, where, and when it applies." },
+    { "tag": "h2", "text": "Safety" },
+    { "tag": "ul", "text": "Protective equipment to wear and hazards to watch for" },
+    { "tag": "h2", "text": "Materials" },
+    { "tag": "table", "text": "Item Amount Notes" },
+    { "tag": "h2", "text": "Procedure" },
+    { "tag": "ol", "text": "Describe the first step" },
+    { "tag": "h2", "text": "References" },
+    { "tag": "ul", "text": "Related SOPs, safety data sheets and manuals" }
+  ],
+  "checkboxes": 1
+}

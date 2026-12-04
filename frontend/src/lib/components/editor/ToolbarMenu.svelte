@@ -7,6 +7,9 @@
      * handling, so this keeps its own state. The trigger takes part in the
      * toolbar's roving tabindex through `data-toolbar-item`. `children` renders
      * the `<li role="none"><button role="menuitem">` rows and gets `close`.
+     * With `popup="dialog"` the popup is a small non-modal dialog instead (the
+     * table size picker): its content handles its own keys, Tab moves inside it,
+     * and focus starts on the element marked `data-autofocus`.
      */
     let {
         itemId,
@@ -14,6 +17,7 @@
         title = label,
         tabindex,
         align = 'start',
+        popup = 'menu',
         class: className = '',
         buttonClass = '',
         trigger,
@@ -25,6 +29,8 @@
         title?: string;
         tabindex: number;
         align?: 'start' | 'end';
+        /** `menu` (menu items, arrow keys move between them) or `dialog` (free content). */
+        popup?: 'menu' | 'dialog';
         /** Classes for the wrapper. */
         class?: string;
         /** Extra classes for the menu button, after `btn btn-ghost btn-sm`. */
@@ -46,6 +52,10 @@
     async function show(focus: 'first' | 'last' = 'first') {
         open = true;
         await tick();
+        if (popup === 'dialog') {
+            (menu?.querySelector<HTMLElement>('[data-autofocus]') ?? menu?.querySelector<HTMLElement>('button'))?.focus();
+            return;
+        }
         const list = items();
         (focus === 'first' ? list[0] : list[list.length - 1])?.focus();
     }
@@ -64,6 +74,17 @@
     }
 
     function onMenuKeydown(e: KeyboardEvent) {
+        if (popup === 'dialog') {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                e.stopPropagation();
+                close(true);
+            } else if (e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End') {
+                // The content handles these; keep the toolbar's roving focus still.
+                e.stopPropagation();
+            }
+            return;
+        }
         const list = items();
         const i = list.indexOf(document.activeElement as HTMLElement);
         let next: number | null = null;
@@ -118,7 +139,7 @@
         bind:this={button}
         type="button"
         class="btn btn-ghost btn-sm {buttonClass}"
-        aria-haspopup="menu"
+        aria-haspopup={popup}
         aria-expanded={open}
         aria-controls={menuId}
         aria-label={label}
@@ -131,15 +152,16 @@
         {@render trigger()}
     </button>
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions (menu keyboard handling, WAI-ARIA menu pattern) -->
-    <ul
+    <svelte:element
+        this={popup === 'menu' ? 'ul' : 'div'}
         bind:this={menu}
         id={menuId}
-        role="menu"
+        role={popup}
         aria-label={label}
         hidden={!open}
-        class="menu absolute top-full z-20 mt-1 w-max min-w-48 rounded-box border border-base-300 bg-base-100 p-2 shadow-overlay {align === 'end' ? 'right-0' : 'left-0'} {open ? '' : 'hidden'}"
+        class="{popup === 'menu' ? 'menu' : ''} absolute top-full z-20 mt-1 w-max min-w-48 rounded-box border border-base-300 bg-base-100 p-2 shadow-overlay {align === 'end' ? 'right-0' : 'left-0'} {open ? '' : 'hidden'}"
         onkeydown={onMenuKeydown}
     >
         {@render children(close)}
-    </ul>
+    </svelte:element>
 </div>
