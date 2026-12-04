@@ -13,7 +13,7 @@ All persistent state is stored in a single **data directory** (`DATA_DIR` in the
 process environment; in Docker Compose this is usually mounted as `./backend/data`
 on the host and `/app/data` inside the container).
 
-No application data is stored in external services.
+SOPandGO needs no external service to hold its data. Copies leave the host only when an admin turns on something that sends them, such as [automatic S3 backups](#automatic-s3-backups-optional).
 
 ## What needs to be backed up
 
@@ -255,8 +255,8 @@ After restoring:
 - check that acknowledgments are present
 - confirm that recent changes match expectations
 
-If integrity checks are enabled, SOPandGO may warn if file hashes do not match
-recorded metadata.
+SOPandGO warns when a file's hash does not match the recorded one. To check every
+file and the audit chain at once, run the scan under **Admin → Integrity**.
 
 ---
 

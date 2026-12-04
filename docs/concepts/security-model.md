@@ -40,13 +40,12 @@ If these assumptions do not hold, SOPandGO cannot provide meaningful protection.
 Users authenticate using locally managed credentials.
 
 Key properties:
-- **Invite-Only Registration:** Users are registered by admins, but passwords are set solely by the user via a secure email invite link. Admins never see or handle user passwords.
+- **Invite-Only Registration:** Users are registered by admins, but passwords are set solely by the user via a one-time invite link. The link is emailed, or, when no email transport is switched on, shown to the admin to pass on over a trusted channel. Admins never see or handle user passwords.
 - **Bootstrap admin:** On first boot with an empty database, a default `admin` / `admin` account is created and **must change password before other application features unlock**.
-- **Managed User Registration:** Users are created by admins.
 - **Local Storage:** User identities and roles are stored in the local database.
 - **Secure Hashing:** Passwords are stored using cryptographic hashing (Bcrypt).
 - **Dual-Token System:** The system uses short-lived access tokens (5 minutes) and server-tracked refresh tokens. Refresh tokens can be revoked by an admin.
-- **Password Reset Tokens:** Resets are handled via high-entropy, one-time-use tokens sent via email. These tokens are hashed in the database and deleted immediately upon use ("Burn-After-Reading").
+- **Password Reset Tokens:** Resets are handled via high-entropy, one-time-use tokens, delivered the same way as invite links. These tokens are hashed in the database and deleted immediately upon use ("Burn-After-Reading").
 - **Password change needs the current password:** Changing the password from account settings asks for the current one. Someone who finds a session left open on a shared PC cannot use it to lock the owner out. Reset links do not ask for it, because the one-time token already proves identity.
 - **Brute-Force Protection:** Login, Password Reset, and the signed-in password change are protected by strict IP-based rate limiting to prevent credential guessing attacks. Password sign-in is also limited per account: after ten failed attempts at one email address, from any number of addresses, that account gets one more attempt a minute. Only failures count, and unknown email addresses are limited the same way, so the limit does not reveal which accounts exist. The trade-off is that someone who knows a user's email address can keep that user from signing in by sending wrong passwords. They cannot get in, and the user's sessions stay valid. Behind an outer reverse proxy, the limits apply per visitor only when the proxy is listed in `TRUSTED_PROXIES`; an address in that list can choose the address it is limited as, so list only the proxy.
 - **Administrative Recovery:** Admins can trigger password resets.
@@ -88,9 +87,22 @@ Access to SOPs and administrative actions is controlled by **roles** and **scope
 - **Immediate account checks:** Deactivating a user or changing their role takes effect on the next API request. The server loads the account and rejects inactive users. It authorizes with the role stored in the database, not the role copied into the access token.
 - **Auditability:** Every change to a user's role or status is logged in the audit trail.
 - **Roles in practice:** `admin` has full tools (including audit log APIs). `approver` / `editor` / `viewer` cover the publish and read loop. `auditor` reads SOPs without signing them and reads the audit log (`audit:read`), with the same filters as admins. Auditors cannot open any other part of administration (sessions, users, settings, integrity, backups).
+- **No per-SOP access control:** roles apply to the whole instance. Every signed-in user can read every SOP, including drafts, release candidates and rejected versions. There are no private SOPs, teams or groups.
+- **Approval does not require a second person:** an admin or approver can write a version, send it for review and approve it. The author and approver acknowledgments record who did each. Labs that require separate people must enforce that themselves.
 - **Other users:** Responses outside user administration show other people by public fields only: id, display name and profile picture. Email, role, 2FA status and creation date appear only in user administration (`/api/admin/users`) and in each user's own `/api/auth/me`.
 - **Archiving SOPs:** Only approvers and admins (`sop:sign:approver`) archive or unarchive an SOP, and archiving requires a reason that goes into the audit log. Archiving hides an SOP and blocks changes to it on the server; it deletes no content, version, signature or audit record, and any signed-in user can still read the SOP. It is not a way to withdraw information from people who could already read it.
 - **Profile pictures:** Each signed-in user may upload or remove their own picture. Uploads are type-checked (JPEG/PNG/WebP), size-capped (5 MB), and re-encoded to small JPEGs on disk. Any authenticated user can fetch another user's processed avatar the same way they can see display names in acknowledgment lists. Pictures are **not** a confidentiality boundary beyond the existing signed-in access model.
+
+
+## SOP content
+
+SOP text is Markdown, and what one author writes is shown to every reader.
+
+- **Checked on the server:** a new version is refused if it contains raw HTML, if a link or image address is anything other than `http(s)://`, `mailto:`, a `#` fragment or an `assets/…` file, if an `assets/…` reference names no uploaded file, or if the text exceeds 10 MiB. The editor shows the same problems earlier, but the server decides.
+- **Sanitized again on output:** the browser sanitizes the rendered HTML (DOMPurify) before showing it, and the PDF pipeline sanitizes it (bluemonday) before rendering. The bundled compose file runs Gotenberg with JavaScript disabled.
+- **External images load from their host:** an SOP may embed an image by `http(s)` address. Each reader's browser then requests it from that server, which sees the reader's IP address. Upload the image to the SOP to avoid that.
+
+These rules cover the Markdown of a version, not the files uploaded next to it.
 
 
 ## Session management
@@ -101,7 +113,7 @@ The system uses Platform-Agnostic Security Tokens (PASETO) instead of JWT, avoid
 This allows for:
 - **Session revocation:** Revoking a refresh session takes effect immediately for new access tokens. An access token that was already issued stays valid until it expires (at most 5 minutes), because those tokens are not stored on the server.
 - **Per-device sessions:** Each login is its own refresh session. A user can log out that session, or sign out every other device from account settings. An admin can revoke every session for one user, or trigger a system-wide panic logout. The admin session list does not include refresh tokens.
-- **No Sensitive URLs:** No sensitive identifiers are embedded in SOP content/assets. One-time invite/reset tokens are delivered via email links and are time-boxed and single-use.
+- **No Sensitive URLs:** No sensitive identifiers are embedded in SOP content/assets. One-time invite/reset links are time-boxed and single-use.
 
 ## Outbound integrations
 

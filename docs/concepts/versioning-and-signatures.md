@@ -71,6 +71,8 @@ The state is checked inside the change's transaction, so a version that changes 
 
 Author acknowledgments are recorded when the version is created. Approver acknowledgments are recorded only by **approve**. There is no separate endpoint for either.
 
+The approver does not have to be a different person from the author: an admin or approver can take their own version through all three steps. Both acknowledgments record who it was.
+
 Every role with `sop:sign:reader` signs published versions as a reader: admins, approvers, editors and viewers. Training coverage expects each of them to, and the version page offers each of them the reader signature. Auditors read SOPs and never sign.
 
 The reject reason is stored on the `rejected` state row and in that transition's audit event, and `GET .../versions/{id}/summary` returns it as `rejection` (`reason`, `actor_user_id`, `actor_name`, `created_at`; `null` unless the version is rejected). The version page shows who rejected the version, when, and why. Rejections recorded before reasons were stored have `reason: null`; their reason went only to the integration notifications and cannot be recovered.
@@ -153,6 +155,8 @@ In the UI, the same breakdown appears on:
 
 - the **home dashboard** (`/dashboard`) — summary, “action required” lists, and links to sign the latest version; see `docs/concepts/home-dashboard.md`
 - **Your profile** (`/profile`) — full **Training / Signatures** card. Language, appearance, and password are on `/profile/settings`.
+
+This view is personal. The version page lists the signatures a version has received, but the app has no screen that lists who has not signed yet. The API returns that to approvers and admins (`GET /api/training/coverage` and `GET /api/sops/{sopID}/training`, scope `training:read`).
 
 The categories are:
 

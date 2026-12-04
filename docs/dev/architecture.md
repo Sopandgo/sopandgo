@@ -11,7 +11,7 @@ The backend is strictly divided into three distinct layers:
   * **Behavior:** "Dumb" logic-wise, but Security-Smart. It enforces IP-based Rate Limiting (Token Bucket) and handles Proxy IP Resolution before calling the Service layer.
 
 
-2. **Service Layer (`auth`, `sop`, `audit`, `mail`, `notify`, `backup` packages):**
+2. **Service Layer (`auth`, `sop`, `audit`, `mail`, `notify`, `backup`, `anchor`, `branding`, `errreport` packages):**
   * **Role:** The core brain of the application.
   * **Behavior:** Manages business rules, executes atomic database transactions, enforces concurrency locks, and calculates cryptographic integrity hashes.
 
@@ -29,10 +29,13 @@ The system is built around these core entities:
 * **Password Reset Token:** A hashed, time-boxed, single-use token used for user invites and password recovery.
 * **Two-factor authentication:** `user_two_factor` holds each user's TOTP secret sealed with `SECRET_ENCRYPTION_KEY`; `two_factor_recovery_codes` (admins only) and `two_factor_email_codes` hold SHA-256 hashes. `app_settings.two_factor_policy` (`none`, `email`, `totp`) is the organization's required second factor. Details in `docs/dev/auth-architecture.md`.
 * **SOP & Version:** An SOP is a logical container; a Version holds append-only Markdown content plus a lifecycle status (`draft` / `rc` / `published` / `rejected` / `superseded`). An approver or admin can archive the container. Archiving deletes nothing: the SOP stays readable, becomes read-only, and leaves the default list and signature tracking.
+* **Acknowledgment:** A user's signature on one exact version, of type `author` (written when the version is created), `approver` (written by approve) or `reader`.
 * **Tag:** Global label attachable to SOP containers; admins can deactivate tags.
 * **SOP favorite:** A private link between a **User** and an **SOP** (`sop_favorites` in SQLite). Used for bookmarks and list ordering; not shared between users.
 * **Asset:** Immutable files (images/PDFs) linked to specific SOPs.
 * **Audit Event:** A cryptographically linked, permanent record of a state change or significant system action.
+* **Audit anchor:** An RFC 3161 receipt from a Time Stamping Authority for the newest audit hash (`audit_anchors`), also copied to the backup S3 bucket. Details in `backend/internal/anchor/README.md`.
+* **Branding:** The organization's name, primary colours and logo (see [Storage Model](#storage-model)).
 * **Mail settings:** `smtp_settings` holds provider host, port, username, from-address, and AES-GCM-encrypted password. Resend API key is stored similarly when that transport is selected. `app_settings` holds `mail_mode` (`smtp` or `manual_links`), `mail_transport` (`smtp` or `resend`), and `default_locale` (organization language for shared notifications, test messages, and PDF chrome). The encryption key is supplied only via `SECRET_ENCRYPTION_KEY`; configuration is edited in the admin UI. `users.locale` and `app_settings.default_locale` are plain text with no SQL allow-list, so a new language does not need a migration. Both columns are in SQLite and travel with backups.
 * **Appearance:** `users.theme` is `light`, `dark`, or `system` (the default). Light uses the `sop-light` theme and dark uses `sop-dark` (both defined in `frontend/src/routes/layout.css`; see `docs/design/style-guide.md`). System follows the browser color scheme. The column is plain text with no SQL allow-list and travels with backups. Before sign-in, the navbar can set light or dark in a non-httpOnly `theme` cookie. With no cookie, appearance follows the system color scheme. After sign-in, `users.theme` applies and the cookie is ignored. Signed-in users can switch light, dark, or system from the avatar menu, which posts to the `/profile/settings` `setTheme` action. Account language, appearance, and password live at `/profile/settings`. `/profile` shows account details and training signatures. Profile pictures are uploaded from `/profile/settings` (the browser crops to a square JPEG, then the `uploadAvatar` and `removeAvatar` actions call `POST`/`DELETE /api/auth/me/avatar`); the browser displays them through the SvelteKit proxy `GET /api/users/avatar?user_id=…&size=sm|md&v=…`, which adds the session token and forwards to `GET /api/users/{userID}/avatar`.
 * **Integration settings:** `integration_settings` holds Slack Incoming Webhook URL (encrypted), Gotify URL + token (token encrypted), and generic webhook URL + optional bearer (encrypted), plus per-channel enable flags and event subscriptions. Same encryption key as mail. The `notify` package fans out after lifecycle commits (publish / RC / reject) and for ops alerts (S3 backup failure, failed integrity check, admin break-glass reset).
@@ -118,9 +121,9 @@ Integrity is verified via SHA-256 cryptographic hashes in two distinct ways:
 
 2. **Audit Integrity:** Audit logs are formed into a Hash Chain. The backend verifies the chain continuity on read to detect if logs have been deleted or altered. Each row records its `hash_version`. Version 2 (every row since migration v30) length-prefixes all columns, including actor and entity type (`backend/internal/audit/hash.go`).
 
-4. **External anchoring (optional):** `backend/internal/anchor` timestamps the chain tip with an RFC 3161 TSA on an interval. It stores the receipt in `audit_anchors` and copies it to the backup S3 bucket. Before each anchor it verifies the rows written since the previous one (`audit.VerifySince`) and refuses to anchor a chain that changed. The admin integrity scan compares the chain with every receipt on the server and in S3. Admin routes are under `/api/admin/audit-anchoring` (settings, probe, run, evidence bundle). See [Verifying audit anchors](../ops/verifying-anchors.md).
-
 3. **On-Demand Checks:** `GET /api/sops/{sopID}/versions/{versionID}/integrity` and `GET /api/sops/{sopID}/assets/{assetID}/integrity` re-hash one file. They return `{"hash_valid": bool}`, or a JSON error: 404 `version_not_found` / `asset_not_found` when the record does not exist or belongs to another SOP, 404 `file_missing` when the file is gone from disk, and 500 `integrity_check_failed` otherwise. `GET /api/admin/integrity` scans everything, audits the run, and notifies on failure.
+
+4. **External anchoring (optional):** `backend/internal/anchor` timestamps the chain tip with an RFC 3161 TSA on an interval. It stores the receipt in `audit_anchors` and copies it to the backup S3 bucket. Before each anchor it verifies the rows written since the previous one (`audit.VerifySince`) and refuses to anchor a chain that changed. The admin integrity scan compares the chain with every receipt on the server and in S3. Admin routes are under `/api/admin/audit-anchoring` (settings, probe, run, evidence bundle). See [Verifying audit anchors](../ops/verifying-anchors.md).
 
 ## Audit Logging
 
@@ -145,7 +148,8 @@ The SDK is organized into domain-specific modules that mirror the backend servic
 * **`sops`**: Manages SOP containers, versions (including promote / approve / reject), summaries, acknowledgments, PDF download proxy, and **per-user favorites** (`favorite` / `unfavorite`, list filters `favorites_only` / `favorites_first`).
 * **`tags`**: Creates/lists tags and attaches/detaches them on SOPs.
 * **`assets`**: Handles binary file uploads, metadata retrieval, and integrity checks.
-* **`admin`**: High-privileged operations including user management, session revocation, **audit log listing**, global integrity scans, mail settings, outbound integrations, and backup export/validate/staged restore (`/api/admin/backups/*`).
+* **`branding`**: Reads the public name, colours and logo.
+* **`admin`**: High-privileged operations including user management, session revocation, **audit log listing**, global integrity scans, audit anchoring, mail, security, branding, integration and error reporting settings, and backup export/validate/staged restore (`/api/admin/backups/*`) with the S3 schedule.
 
 ### Core Mechanisms
 
