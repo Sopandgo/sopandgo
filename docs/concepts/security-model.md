@@ -136,6 +136,16 @@ Admins can set the organization's name, logo, and primary colour under **Setting
 - **Attribution stays:** "Powered by SOPandGO" remains in the footer and sidebar.
 - **Audited:** changes are logged as `branding_updated`, `branding_logo_updated`, `branding_logo_removed`, and `branding_reset` (back to every default; the event keeps the old values).
 
+## Uploaded files
+
+Anyone who can write SOPs (`sop:write`) can attach files of any type, and they are served from the same address as the app. The response decides what a browser may do with them (`backend/internal/api/handle_assets.go`):
+
+- **Shown in the browser:** PNG, JPEG, GIF, WebP, AVIF and BMP images, and PDFs.
+- **Always downloaded:** everything else, including HTML, XML and SVG, so an uploaded page cannot run as part of SOPandGO with the reader's session. SVG images still display inside an SOP.
+- **No guessing:** the type comes from the file extension, never from the content, and responses carry `X-Content-Type-Options: nosniff`. Everything but PDFs is also sandboxed (`Content-Security-Policy: sandbox`), which stops the browser's PDF viewer and so is left off PDFs.
+
+File contents are not scanned. A downloaded file is as trustworthy as the person who uploaded it.
+
 ## Scheduled S3 backups
 
 Admins configure automatic backups to an S3 bucket under **Settings → Backup**. Each run uploads the same full archive as **Export**: the database (including password hashes and the audit log) and every SOP file.

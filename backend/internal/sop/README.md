@@ -20,7 +20,7 @@ It follows a **Service Layer Pattern** (`sop.Service`) for data consistency, ato
 3. **Hybrid Storage Strategy:**
    * **Database:** Relative paths (e.g. `sops/123/v1.md`) for portability, plus metadata, tags, favorites, lifecycle states, and PDF artifact rows.
    * **Disk:** Absolute paths under `DATA_DIR`, resolved via `SafeJoin`.
-   * **Network:** Streams files with `http.ServeFile` from the API layer.
+   * **Network:** Streams files with `http.ServeFile` from the API layer. Uploads can be any type, so asset responses set their own type and disposition and only images and PDFs open in the browser (`setAssetHeaders` in `backend/internal/api/handle_assets.go`).
 
 4. **Version lifecycle:** Content is append-only. Status moves `draft` → `rc` → `published`, or `rc` → `rejected`; prior published versions become `superseded`. The rules live in one table in `lifecycle.go`. A wrong state is an `errkind.Conflict` error and an unknown version an `errkind.NotFound` error (see `backend/internal/errkind`). A whole SOP can be archived, which freezes all of this until it is unarchived. See `docs/concepts/versioning-and-signatures.md`.
 
