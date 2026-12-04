@@ -3,12 +3,13 @@ import * as m from '#lib/paraglide/messages.js';
 import type { Actions, PageServerLoad } from './$types';
 import type { SOPAsset } from '#lib/sdk/types.js';
 import { loadDraftBase } from '#lib/server/draftBase.js';
+import { editorViewCookieName, editorViewFromCookie } from '#lib/editorView.js';
 import {
 	messageForAssetUploadFailure,
 	messageForPublishFailure
 } from '#lib/utils/actionErrorMessages.js';
 
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, cookies }) => {
     const { sop } = await parent();
     // An archived SOP takes no new versions; its page says why
     if (sop.archive) throw redirect(303, `/sops/${sop.id}`);
@@ -29,7 +30,9 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     return {
         sop,
         assets,
-        ...draft
+        ...draft,
+        // Side by side or Edit, as last chosen in this browser (applies only from xl)
+        editorView: editorViewFromCookie(cookies.get(editorViewCookieName))
     };
 };
 

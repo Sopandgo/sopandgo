@@ -35,11 +35,13 @@ function fakeApi(texts: Record<string, { version: number; status: SOPVersionStat
     };
 }
 
-function runLoad(sop: SOPDetail, api: unknown) {
-    return load({ parent: async () => ({ sop }), locals: { api } } as never) as Promise<{
+function runLoad(sop: SOPDetail, api: unknown, cookieJar: Record<string, string> = {}) {
+    const cookies = { get: (name: string) => cookieJar[name] };
+    return load({ parent: async () => ({ sop }), locals: { api }, cookies } as never) as Promise<{
         base: { id: string; version: number; status: SOPVersionStatus; content: string } | null;
         newer: { id: string; version: number; status: SOPVersionStatus; content: string } | null;
         baseLoadFailed: boolean;
+        editorView: 'edit' | 'split';
     }>;
 }
 
@@ -48,6 +50,13 @@ afterEach(() => {
 });
 
 describe('new draft load', () => {
+    it('opens in the editor view last chosen in this browser', async () => {
+        const { api } = fakeApi({});
+        expect((await runLoad(sopDetail(), api)).editorView).toBe('edit');
+        expect((await runLoad(sopDetail(), api, { editor_view: 'split' })).editorView).toBe('split');
+        expect((await runLoad(sopDetail(), api, { editor_view: 'bogus' })).editorView).toBe('edit');
+    });
+
     it('starts from the published version, byte for byte', async () => {
         const content = '## Purpose\r\n\nKeep stocks at -80 °C.  \n\n| A | B |\n| --- | --- |\n';
         const { api } = fakeApi({ v3: { version: 3, status: 'published', content } });
