@@ -422,20 +422,6 @@
                 <button
                     type="button"
                     role="tab"
-                    aria-selected={shownTab === 'split'}
-                    aria-controls="sop-editor-panel-edit sop-editor-panel-preview"
-                    tabindex={shownTab === 'split' ? 0 : -1}
-                    id="sop-editor-tab-split"
-                    class="tab gap-1.5 hidden xl:inline-flex {split ? 'tab-active' : ''}"
-                    onkeydown={onTabKeydown}
-                    onclick={() => selectTab('split')}
-                >
-                    <Columns2Icon class="w-4 h-4 shrink-0" />
-                    {m.editor_side_by_side()}
-                </button>
-                <button
-                    type="button"
-                    role="tab"
                     aria-selected={shownTab === 'preview'}
                     aria-controls="sop-editor-panel-preview"
                     tabindex={shownTab === 'preview' ? 0 : -1}
@@ -446,6 +432,20 @@
                 >
                     <EyeIcon class="w-4 h-4 shrink-0" />
                     {m.editor_preview()}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={shownTab === 'split'}
+                    aria-controls="sop-editor-panel-edit sop-editor-panel-preview"
+                    tabindex={shownTab === 'split' ? 0 : -1}
+                    id="sop-editor-tab-split"
+                    class="tab gap-1.5 hidden xl:inline-flex {split ? 'tab-active' : ''}"
+                    onkeydown={onTabKeydown}
+                    onclick={() => selectTab('split')}
+                >
+                    <Columns2Icon class="w-4 h-4 shrink-0" />
+                    {m.editor_side_by_side()}
                 </button>
             </div>
             <FormattingHelp onrun={runFromHelp} />

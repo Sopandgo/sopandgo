@@ -108,6 +108,11 @@
     };
 </script>
 
+{#snippet chevron()}
+    <!-- Inside the last summary button, so clicking the arrow opens the list too. -->
+    <ChevronDownIcon class="size-4 text-base-content/70 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
+{/snippet}
+
 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1" aria-live="polite">
         {#if checks.length === 0}
@@ -126,6 +131,7 @@
                 >
                     <CircleXIcon class="size-4" aria-hidden="true" />
                     {m.editor_checks_summary_blocking({ count: blocking.length })}
+                    {#if warnings.length === 0}{@render chevron()}{/if}
                 </button>
             {/if}
             {#if warnings.length > 0}
@@ -138,9 +144,9 @@
                 >
                     <TriangleAlertIcon class="size-4" aria-hidden="true" />
                     {m.editor_checks_summary_warnings({ count: warnings.length })}
+                    {@render chevron()}
                 </button>
             {/if}
-            <ChevronDownIcon class="size-4 text-base-content/70 transition-transform {expanded ? 'rotate-180' : ''}" aria-hidden="true" />
         {/if}
     </div>
     {#if trailing}
