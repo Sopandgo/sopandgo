@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 )
@@ -126,7 +129,49 @@ func (s *Server) handleDownloadAsset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	setAssetHeaders(w.Header(), filepath.Base(absPath))
 	http.ServeFile(w, r, absPath)
+}
+
+// inlineAssetTypes are the only uploads a browser may show as they are. The
+// type comes from this list, never from the system's MIME table or the content.
+var inlineAssetTypes = map[string]string{
+	".avif": "image/avif",
+	".bmp":  "image/bmp",
+	".gif":  "image/gif",
+	".jpeg": "image/jpeg",
+	".jpg":  "image/jpeg",
+	".pdf":  "application/pdf",
+	".png":  "image/png",
+	".webp": "image/webp",
+}
+
+// setAssetHeaders decides what a browser may do with an uploaded file. Any type
+// can be uploaded and it is served from the app's origin, so nothing that can
+// carry script (HTML, SVG, XML, …) may open as a page there.
+func setAssetHeaders(h http.Header, fileName string) {
+	ext := strings.ToLower(filepath.Ext(fileName))
+
+	contentType, disposition := inlineAssetTypes[ext], "inline"
+	if contentType == "" {
+		contentType, disposition = "application/octet-stream", "attachment"
+		// <img> needs the SVG type, and shows the file although it is a download.
+		if ext == ".svg" {
+			contentType = "image/svg+xml"
+		}
+	}
+
+	h.Set("Content-Type", contentType)
+	if v := mime.FormatMediaType(disposition, map[string]string{"filename": fileName}); v != "" {
+		disposition = v
+	}
+	h.Set("Content-Disposition", disposition)
+	h.Set("X-Content-Type-Options", "nosniff")
+	// The browser's PDF viewer does not run in a sandbox. A file named .pdf is
+	// only ever read as a PDF, because of nosniff.
+	if ext != ".pdf" {
+		h.Set("Content-Security-Policy", "sandbox")
+	}
 }
 
 // handleCheckAssetIntegrity: Verify file hash matches DB record.
