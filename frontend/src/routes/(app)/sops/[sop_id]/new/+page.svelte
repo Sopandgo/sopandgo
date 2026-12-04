@@ -8,6 +8,7 @@
   import CardPageHeading from '#lib/components/CardPageHeading.svelte';
   import * as m from '#lib/paraglide/messages.js';
     import type { DraftVersion } from '#lib/markdown/draftStart.js';
+    import { DraftEditor } from '#lib/components/editor/draftEditor.svelte.js';
 
     let { data, form }: { data: PageData, form: ActionData } = $props();
 
@@ -22,7 +23,8 @@
     /** The version the text came from; null for an empty start or after a Word import. */
     // svelte-ignore state_referenced_locally
     let startedFrom = $state<DraftVersion | null>(data.base);
-    let draftTextarea = $state<HTMLTextAreaElement>();
+    /** The insert path: the editor binds its textarea here; the sidebar inserts through it. */
+    const editor = new DraftEditor();
 </script>
 
 <svelte:head>
@@ -54,7 +56,8 @@
                 baseLoadFailed={data.baseLoadFailed}
                 bind:content={documentContent}
                 bind:startedFrom
-                bind:textarea={draftTextarea}
+                bind:textarea={editor.textarea}
+                {editor}
                 {form}
             />
         </div>
@@ -63,7 +66,8 @@
             <SopEditorAssetSidebar
                 assets={data.assets ?? []}
                 bind:content={documentContent}
-                textarea={draftTextarea}
+                textarea={editor.textarea}
+                oninsert={(asset) => editor.insertAsset(asset.file_name)}
                 onreplace={() => (startedFrom = null)}
                 {form}
             />

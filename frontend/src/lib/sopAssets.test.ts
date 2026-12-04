@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SOPAsset } from '#lib/sdk/types.js';
-import { assetUrl, findAsset, imagesInLine } from './sopAssets';
+import { assetKind, assetUrl, findAsset, imagesInLine, usedAssetIds } from './sopAssets';
 
 const asset = (id: string, file_name: string): SOPAsset => ({ id, file_name, content_hash: '', created_at: '' });
 const assets = [asset('a1', 'Gel Image.png'), asset('a2', 'stain.jpg')];
@@ -37,5 +37,33 @@ describe('imagesInLine', () => {
 describe('assetUrl', () => {
     it('points at the download route', () => {
         expect(assetUrl(asset('id 1', 'x.png'))).toBe('/api/assets/download?id=id%201');
+    });
+});
+
+describe('assetKind', () => {
+    it('tells images, PDFs and other files apart by extension', () => {
+        expect(assetKind('Gel Image.PNG')).toBe('image');
+        expect(assetKind('photo.jpeg')).toBe('image');
+        expect(assetKind('diagram.svg')).toBe('image');
+        expect(assetKind('sds.pdf')).toBe('pdf');
+        expect(assetKind('SDS.PDF')).toBe('pdf');
+        expect(assetKind('notes.docx')).toBe('other');
+        expect(assetKind('README')).toBe('other');
+    });
+});
+
+describe('usedAssetIds', () => {
+    it('finds the uploaded files that links, images and references point at', () => {
+        const text = [
+            '![Before](assets/Gel%20Image.png)',
+            'See [the SDS](<assets/sds sheet.pdf> "SDS").',
+            '[ref]: assets/STAIN.JPG'
+        ].join('\n');
+        const all = [...assets, asset('a3', 'sds sheet.pdf'), asset('a4', 'unused.png')];
+        expect([...usedAssetIds(text, all)].sort()).toEqual(['a1', 'a2', 'a3']);
+    });
+
+    it('ignores unknown names and plain text that mentions a file', () => {
+        expect(usedAssetIds('stain.jpg and ![x](assets/missing.png)', assets).size).toBe(0);
     });
 });

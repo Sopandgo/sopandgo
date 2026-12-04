@@ -154,7 +154,7 @@ What a list or card shows when it has nothing to list; rendered through `#lib/co
 One linked item in a list inside a `Card` — an SOP, a version, an asset, a signature — with a leading icon, a title, a meta line and trailing status or actions. A new shared component replacing the duplicated rows on the dashboard and in `ListSops`, `ListSopVersions` and `ListAssociatedAssets`.
 
 **Anatomy**
-- Leading: a 40px `radius-field` tile on `base-200` with a 20px icon in `base-content-muted` (file-text for SOPs, paperclip for assets).
+- Leading: a 40px `radius-field` tile on `base-200` with a 20px icon in `base-content-muted` (file-text for SOPs, paperclip for assets). The draft editor's Assets list shows a 40px thumbnail (`object-cover`, `base-300` border) for images and a file-text (PDF) or file icon otherwise, and its trailing button (**Insert** for images, **Link** for other files, `btn-sm` with icon and word) is always visible, never on hover only.
 - Main: title in `label` (truncates on one line), meta line in `meta` / `base-content-muted`; IDs and versions in `mono-id`.
 - Tags on the meta line: at most three, then a `badge-ghost` "+N" button that shows the rest in place (its `title` names the hidden tags) and turns into "Show fewer". A tag the list is filtered by is always among the visible ones.
 - Trailing: a `StatusBadge` or `IntegrityStatus`, small actions (`btn-sm`), and a chevron when the whole row is a link. A second destination for the same item gets an icon-only `btn-square btn-ghost btn-sm` link here, never a link nested in the row's own; in the SOP list the row opens the latest version and a git-branch link opens the SOP page with all versions.
@@ -332,7 +332,7 @@ The formatting toolbar on the draft editor's markdown textarea (`MarkdownToolbar
 1. **Heading** menu with words, each shown at its size: Section, Subsection, Minor heading, Normal text. No "H2", and no `#` title heading, because the page already shows the SOP title.
 2. Bold, Italic, Strikethrough.
 3. Bulleted list, Numbered list, Checklist, Quote or note, Decrease indent, Increase indent.
-4. Link, Image, Table (they open dialogs once those exist).
+4. Link, Image, Table. Link and Image open their dialogs (`LinkDialog`, `ImageDialog`: a `ConfirmDialog`-style modal with Cancel, a secondary Copy, and Insert as the only `btn-primary`); Table opens its dialog once it exists.
 5. Code, Divider.
 
 **Keyboard**: `role="toolbar"` with an `aria-label` and `aria-controls` pointing at the textarea. Roving tabindex: one Tab stop, Left and Right arrows (and Home, End) move between buttons. Menu buttons have `aria-haspopup="menu"` and `aria-expanded`; Down arrow opens, Up and Down move, Escape closes and returns focus to the button. After every action focus goes back to the textarea with the new selection. Tab is never taken inside the textarea (no keyboard trap); indent is Ctrl+] / Ctrl+[ or the toolbar.

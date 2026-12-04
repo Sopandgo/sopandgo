@@ -2,23 +2,26 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+    import ListRow from '#lib/components/ListRow.svelte';
     import { enhance } from '$app/forms';
     import { tick } from 'svelte';
     import { replaceDraft } from '#lib/markdown/replaceDraft.js';
     import {
         PaperclipIcon,
-        CopyIcon,
-        FileImageIcon,
+        FileIcon,
+        FileTextIcon,
+        ImagePlusIcon,
+        LinkIcon,
         UploadIcon,
         LoaderCircleIcon,
         FileUpIcon
     } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
-    import { getLocale } from '#lib/paraglide/runtime.js';
     import type { SOPAsset } from '#lib/sdk/types.js';
+    import { assetKind, assetUrl, usedAssetIds, type AssetKind } from '#lib/sopAssets.js';
     import type { ActionData } from '../../../routes/(app)/sops/[sop_id]/new/$types';
 
-    let { assets = [], form, content = $bindable(''), textarea, onreplace }: { 
+    let { assets = [], form, content = $bindable(''), textarea, onreplace, oninsert }: { 
         assets?: SOPAsset[] | null;
         form: ActionData;
         content?: string;
@@ -26,6 +29,11 @@
         textarea?: HTMLTextAreaElement;
         /** Called after a Word document replaced the draft. */
         onreplace?: () => void;
+        /**
+         * A row's Insert (image) or Link (any other file) button. The page passes
+         * its insert path (DraftEditor.insertAsset); without it the rows have no button.
+         */
+        oninsert?: (asset: SOPAsset) => void;
     } = $props();
 
     let safeAssets = $derived(assets ?? []);
@@ -42,9 +50,14 @@
     /** An empty draft takes the import directly; a draft with text is replaced after asking. */
     const draftHasText = $derived(content.trim().length > 0);
 
-    function copyToClipboard(text: string) {
-        navigator.clipboard.writeText(text);
-    }
+    /** Files the draft already links to or shows, by id (same lookup as the preview). */
+    const usedIds = $derived(usedAssetIds(content, safeAssets));
+
+    const kindLabels: Record<AssetKind, () => string> = {
+        image: m.editor_asset_kind_image,
+        pdf: m.editor_asset_kind_pdf,
+        other: m.editor_asset_kind_file
+    };
 
     function openDocxPicker() {
         importError = null;
@@ -146,32 +159,62 @@
             {/if}
 
             {#if safeAssets.length > 0}
-                <ul class="flex flex-col gap-2 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
+                <ul class="list -mx-4 max-h-[400px] overflow-y-auto">
                     {#each safeAssets as asset (asset.id)}
-                        <li class="flex items-center justify-between p-2 rounded-lg hover:bg-base-200 group border border-transparent hover:border-base-300 transition-all">
-                            <div class="flex items-center gap-3 overflow-hidden">
-                                <div class="bg-base-200 p-2 rounded-md text-primary">
-                                    <FileImageIcon class="w-5 h-5" />
-                                </div>
-                                <div class="flex flex-col min-w-0">
-                                    <span class="font-medium text-sm truncate max-w-[150px]" title={asset.file_name}>
-                                        {asset.file_name}
-                                    </span>
-                                    <span class="text-xs text-base-content/70 truncate">
-                                        {new Date(asset.created_at).toLocaleDateString(getLocale())}
-                                    </span>
-                                </div>
-                            </div>
-                            
-                            <button 
-                                type="button"
-                                class="btn btn-ghost btn-xs btn-square opacity-0 group-hover:opacity-100 transition-opacity"
-                                title={m.editor_copy_link()}
-                                onclick={() => copyToClipboard(`![${asset.file_name}](assets/${encodeURIComponent(asset.file_name)})`)}
-                            >
-                                <CopyIcon class="size-4" />
-                            </button>
-                        </li>
+                        {@const kind = assetKind(asset.file_name)}
+                        <ListRow
+                            title={asset.file_name}
+                            meta={`${kindLabels[kind]()} · ${usedIds.has(asset.id) ? m.editor_asset_used() : m.editor_asset_unused()}`}
+                        >
+                            {#snippet leading()}
+                                {#if kind === 'image'}
+                                    <img
+                                        src={assetUrl(asset)}
+                                        alt=""
+                                        loading="lazy"
+                                        class="size-10 rounded-field border border-base-300 bg-base-200 object-cover"
+                                    />
+                                {:else}
+                                    <div
+                                        class="flex size-10 items-center justify-center rounded-field bg-base-200 text-base-content/70"
+                                        aria-hidden="true"
+                                    >
+                                        {#if kind === 'pdf'}
+                                            <FileTextIcon class="size-5" />
+                                        {:else}
+                                            <FileIcon class="size-5" />
+                                        {/if}
+                                    </div>
+                                {/if}
+                            {/snippet}
+                            {#snippet trailing()}
+                                {#if oninsert}
+                                    {#if kind === 'image'}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            aria-label={`${m.editor_asset_insert()} ${asset.file_name}`}
+                                            title={m.editor_asset_insert_title()}
+                                            onclick={() => oninsert(asset)}
+                                        >
+                                            <ImagePlusIcon class="size-4" aria-hidden="true" />
+                                            {m.editor_asset_insert()}
+                                        </button>
+                                    {:else}
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            aria-label={`${m.editor_asset_link()} ${asset.file_name}`}
+                                            title={m.editor_asset_link_title()}
+                                            onclick={() => oninsert(asset)}
+                                        >
+                                            <LinkIcon class="size-4" aria-hidden="true" />
+                                            {m.editor_asset_link()}
+                                        </button>
+                                    {/if}
+                                {/if}
+                            {/snippet}
+                        </ListRow>
                     {/each}
                 </ul>
             {:else}

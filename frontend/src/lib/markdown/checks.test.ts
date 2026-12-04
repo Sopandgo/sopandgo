@@ -169,6 +169,14 @@ describe('checkDraft warnings', () => {
         ]);
     });
 
+    it('offers the image dialog for a caption-less uploaded image, but not for a web image', () => {
+        const text = 'Text\n\n![](assets/ph.png)\n![](https://example.com/a.png)';
+        const checks = only(checkDraft(text, { assets }), 'image_no_caption');
+        // The image dialog does the change; the span marks the image, and applied as text it changes nothing.
+        expect(checks[0].fix).toEqual({ kind: 'add_caption', from: 6, to: 24, insert: '![](assets/ph.png)' });
+        expect(checks[1].fix).toBeUndefined();
+    });
+
     it('warns about table rows with more or fewer cells than the header', () => {
         const text = [
             '| Step | Reagent | Volume |', // 1

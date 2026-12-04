@@ -27,6 +27,10 @@ func TestService_ValidateSOPContentAssets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to add asset: %v", err)
 	}
+	// A name with spaces and parentheses, as the editor's dialogs and sidebar write it.
+	if _, err = env.SOPService.AddAsset(sopID, "sds sheet (1).pdf", []byte("pdf bytes"), &actorID); err != nil {
+		t.Fatalf("Failed to add asset: %v", err)
+	}
 
 	// 2. Define Test Cases
 	tests := []struct {
@@ -54,6 +58,17 @@ func TestService_ValidateSOPContentAssets(t *testing.T) {
 		{
 			name:        "multiple assets (one valid, one missing)",
 			content:     "Valid: ![v](assets/diagram.png)\nInvalid: ![i](assets/typo.png)",
+			expectError: true,
+			errContains: "referenced asset not found",
+		},
+		{
+			name:        "percent-encoded name with parentheses, linked (frontend assetHref)",
+			content:     "See [sds sheet (1)](assets/sds%20sheet%20%281%29.pdf).",
+			expectError: false,
+		},
+		{
+			name:        "raw parenthesis ends the reference early",
+			content:     "See [sds](assets/sds%20sheet%20(1).pdf).",
 			expectError: true,
 			errContains: "referenced asset not found",
 		},

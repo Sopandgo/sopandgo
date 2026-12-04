@@ -100,7 +100,8 @@
         add_https: m.editor_checks_fix_add_https,
         email_link: m.editor_checks_fix_email_link,
         pdf_link: m.editor_checks_fix_pdf_link,
-        remove_heading: m.editor_checks_fix_remove_heading
+        remove_heading: m.editor_checks_fix_remove_heading,
+        add_caption: m.editor_checks_fix_add_caption
     };
 </script>
 

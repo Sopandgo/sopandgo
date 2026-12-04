@@ -24,6 +24,31 @@ export function assetUrl(asset: SOPAsset): string {
     return `/api/assets/download?id=${encodeURIComponent(asset.id)}`;
 }
 
+/** How the editor treats a file: images are shown, everything else is linked. */
+export type AssetKind = 'image' | 'pdf' | 'other';
+
+/** The kind of an uploaded file, from its extension (assets carry no MIME type). */
+export function assetKind(fileName: string): AssetKind {
+    const ext = /\.([^.]+)$/.exec(fileName)?.[1].toLowerCase() ?? '';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp'].includes(ext)) return 'image';
+    return ext === 'pdf' ? 'pdf' : 'other';
+}
+
+// A link or image destination, or a reference definition: `](assets/…)`,
+// `](<assets/…>)` or `[ref]: assets/…`.
+const assetDestinationPattern = /(?:\]\([ \t]*|^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*)(?:<(assets\/[^>\n]+)>|(assets\/[^\s)>]+))/gm;
+
+/** The ids of the uploaded files the text links to or shows (same lookup as findAsset). */
+export function usedAssetIds(text: string, assets: SOPAsset[] | null | undefined): Set<string> {
+    const used = new Set<string>();
+    if (!assets?.length) return used;
+    for (const match of text.matchAll(assetDestinationPattern)) {
+        const asset = findAsset(match[1] ?? match[2], assets);
+        if (asset) used.add(asset.id);
+    }
+    return used;
+}
+
 export interface LineImage {
     asset: SOPAsset;
     alt: string;

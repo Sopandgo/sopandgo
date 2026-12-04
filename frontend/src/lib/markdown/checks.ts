@@ -33,9 +33,13 @@ export type CheckCode =
     | 'title_repeated';
 
 /** What a Fix button does, so the button can be labelled. */
-export type CheckFixKind = 'line_break' | 'add_https' | 'email_link' | 'pdf_link' | 'remove_heading';
+export type CheckFixKind = 'line_break' | 'add_https' | 'email_link' | 'pdf_link' | 'remove_heading' | 'add_caption';
 
-/** Replace text[from, to) with `insert`. Offsets are in the text passed to checkDraft. */
+/**
+ * Replace text[from, to) with `insert`. Offsets are in the text passed to checkDraft.
+ * `add_caption` is done in the image dialog instead: from..to is the image, and
+ * `insert` is the same text, so applying it as text changes nothing.
+ */
 export interface CheckFix {
     kind: CheckFixKind;
     from: number;
@@ -312,7 +316,10 @@ class TokenWalk {
             return;
         }
         if (token.text.trim() === '') {
-            this.add({ level: 'warn', code: 'image_no_caption', params: { url: truncate(token.href) } }, at);
+            const fix = /^assets\//i.test(token.href)
+                ? this.draft.fix('add_caption', at, at + token.raw.length, token.raw)
+                : undefined;
+            this.add({ level: 'warn', code: 'image_no_caption', params: { url: truncate(token.href) }, fix }, at);
         }
     }
 

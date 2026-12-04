@@ -37,6 +37,16 @@ describe('sanitizeSopHtml', () => {
 		expect(clean).toContain(`/api/assets/download?id=${id}`);
 	});
 
+	it('keeps asset download links (a linked PDF) and strips other relative paths', () => {
+		const id = '550e8400-e29b-41d4-a716-446655440000';
+		const clean = sanitizeSopHtml(
+			`<a href="/api/assets/download?id=${id}">sds</a><a href="/api/assets/download?id=x">bad</a><a href="/admin">x</a>`
+		);
+		expect(clean).toContain(`href="/api/assets/download?id=${id}"`);
+		expect(clean).not.toContain('id=x');
+		expect(clean).not.toContain('/admin');
+	});
+
 	it('strips disallowed img src', () => {
 		const dirty = '<img src="javascript:alert(1)" alt="x" />';
 		const clean = sanitizeSopHtml(dirty);

@@ -83,11 +83,11 @@ export const actions: Actions = {
 
         try {
             // The SDK expects (file, sopId)
-            await locals.api.assets.upload(file, sopId);
-            
-            // We return success. SvelteKit will automatically re-run 'load',
-            // refreshing the asset list in the sidebar.
-            return { uploadSuccess: true };
+            const asset = await locals.api.assets.upload(file, sopId);
+
+            // SvelteKit re-runs 'load', refreshing the asset list. `uploaded` is the
+            // stored name, so the image dialog can select the new file.
+            return { uploadSuccess: true, uploaded: asset?.file_name ?? file.name };
 
         } catch (err) {
             console.error('Upload Error:', err);

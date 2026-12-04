@@ -9,6 +9,9 @@
     import EditorShortcutHint from '#lib/components/editor/EditorShortcutHint.svelte';
     import MarkdownToolbar from '#lib/components/editor/MarkdownToolbar.svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
+    import ImageDialog from '#lib/components/editor/ImageDialog.svelte';
+    import LinkDialog from '#lib/components/editor/LinkDialog.svelte';
+    import type { DraftEditor } from '#lib/components/editor/draftEditor.svelte.js';
     import { checkDraft, lineStartOffset, type Check, type CheckDraftOptions } from '#lib/markdown/checks.js';
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
     import { hasOwnEdits, type DraftVersion } from '#lib/markdown/draftStart.js';
@@ -33,7 +36,8 @@
         baseLoadFailed = false,
         content = $bindable(''),
         startedFrom = $bindable(null),
-        textarea = $bindable()
+        textarea = $bindable(),
+        editor
     }: {
         sopId: string;
         form: FormResult | null;
@@ -50,6 +54,8 @@
         /** The version the text came from, shown under "What changed". */
         startedFrom?: DraftVersion | null;
         textarea?: HTMLTextAreaElement;
+        /** The page's insert path: opens the link and image dialogs. Without it the toolbar inserts templates. */
+        editor?: DraftEditor;
     } = $props();
 
     const statusLabels: Record<SOPVersionStatus, () => string> = {
@@ -99,6 +105,15 @@
     });
 
     const PREVIEW_DEBOUNCE_MS = 200;
+
+    // Inserts from the dialogs and the sidebar land in the textarea, so show it first.
+    $effect(() => {
+        if (!editor) return;
+        editor.reveal = async () => {
+            editorTab = 'edit';
+            await tick();
+        };
+    });
 
     let draftChecks = $state<ReturnType<typeof DraftChecks> | null>(null);
     let checks = $state<Check[]>([]);
@@ -156,6 +171,12 @@
                       (c) => c.code === check.code && c.line === check.line && c.fix?.kind === check.fix?.kind
                   )?.fix;
         if (!fix) return;
+        if (fix.kind === 'add_caption') {
+            // The image dialog asks for the caption; open it on that image.
+            const inside = fix.from + 2;
+            editor?.openImage({ state: { text: textarea.value, start: inside, end: inside } });
+            return;
+        }
         const caret = fix.from + fix.insert.length;
         applyEdit(textarea, { ...fix, selectStart: caret, selectEnd: caret });
         content = textarea.value;
@@ -276,7 +297,12 @@
                     aria-labelledby="sop-editor-tab-edit"
                     id="sop-editor-panel-edit"
                 >
-                    <MarkdownToolbar {textarea} controls="content" />
+                    <MarkdownToolbar
+                        {textarea}
+                        controls="content"
+                        onlink={editor ? (s) => editor.openLink(s) : undefined}
+                        onimage={editor ? (s) => editor.openImage({ state: s }) : undefined}
+                    />
                     <textarea
                         bind:this={textarea}
                         id="content"
@@ -345,6 +371,28 @@
         </div>
     </form>
     </Card>
+
+    {#if editor?.dialog}
+        {@const dialog = editor.dialog}
+        {#key dialog}
+            {#if dialog.kind === 'link'}
+                <LinkDialog
+                    opened={dialog.state}
+                    {assets}
+                    oninsert={(edit) => editor.closeDialog(edit)}
+                    oncancel={() => editor.closeDialog()}
+                />
+            {:else}
+                <ImageDialog
+                    opened={dialog.state}
+                    fileName={dialog.fileName}
+                    {assets}
+                    oninsert={(edit) => editor.closeDialog(edit)}
+                    oncancel={() => editor.closeDialog()}
+                />
+            {/if}
+        {/key}
+    {/if}
 
     {#if offerNewer}
         {@const version = offerNewer}
