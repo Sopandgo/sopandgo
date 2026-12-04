@@ -1,6 +1,7 @@
 <script lang="ts">
     import { marked } from 'marked';
     import type { SOPAsset } from '#lib/sdk/types.js';
+    import { renderMarkedBlocks } from '#lib/markdown/previewBlocks.js';
     import { sanitizeSopHtml } from '#lib/security/sanitizeSopHtml.js';
     import { assetUrl, findAsset } from '#lib/sopAssets.js';
     import * as m from '#lib/paraglide/messages.js';
@@ -8,9 +9,14 @@
     interface Props {
         content?: string;
         assets?: SOPAsset[] | null;
+        /**
+         * Side-by-side draft preview: give the first element of each block an id
+         * with this prefix, so the preview can scroll to the block under the caret.
+         */
+        blockIdPrefix?: string;
     }
 
-    let { content = '', assets = [] }: Props = $props();
+    let { content = '', assets = [], blockIdPrefix }: Props = $props();
 
     const html = $derived.by(() => {
         if (!content) return '';
@@ -44,7 +50,9 @@
             return `<img src="${safeHref}" alt="${text || ''}" />`;
         };
 
-        const raw = marked.parse(content, { renderer, async: false });
+        const raw = blockIdPrefix
+            ? renderMarkedBlocks(content, (tokens) => marked.parser(tokens, { renderer, async: false }), blockIdPrefix)
+            : marked.parse(content, { renderer, async: false });
         return sanitizeSopHtml(typeof raw === 'string' ? raw : '');
     });
 </script>

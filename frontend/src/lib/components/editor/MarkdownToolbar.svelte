@@ -12,6 +12,10 @@
         icon: Component;
         onSelect: () => void;
         phone?: boolean;
+        /** Shown only from `xl`, with its label, at the end of the row (never in "More"). */
+        xlOnly?: boolean;
+        /** The button opens a dialog (`aria-haspopup`). */
+        opensDialog?: boolean;
     }
 
     /** Opens a dialog instead of inserting a template; gets the textarea's text and selection. */
@@ -236,7 +240,7 @@
     const tab = (id: string) => (activeId === id ? 0 : -1);
     const moreItems = $derived([
         ...toolbarGroups.flat().filter((i) => !i.phone && i.id !== 'heading'),
-        ...extraItems.filter((i) => !i.phone)
+        ...extraItems.filter((i) => !i.phone && !i.xlOnly)
     ]);
 </script>
 
@@ -326,14 +330,29 @@
         {/each}
     {/each}
 
-    {#if extraItems.length > 0}
+    {#if extraItems.some((i) => !i.xlOnly)}
         <span class="mx-1 hidden h-5 w-px bg-base-300 sm:block" aria-hidden="true"></span>
-        {#each extraItems as extra (extra.id)}
-            {@const Icon = extra.icon}
+    {/if}
+    {#each extraItems as extra (extra.id)}
+        {@const Icon = extra.icon}
+        {#if extra.xlOnly}
+            <button
+                type="button"
+                class="btn btn-ghost btn-sm hidden gap-1 px-2 xl:ml-auto xl:inline-flex"
+                aria-haspopup={extra.opensDialog ? 'dialog' : undefined}
+                tabindex={tab(extra.id)}
+                data-toolbar-item={extra.id}
+                onclick={extra.onSelect}
+            >
+                <Icon class="size-4" aria-hidden="true" />
+                {extra.label}
+            </button>
+        {:else}
             <button
                 type="button"
                 class="btn btn-ghost btn-sm btn-square {extra.phone ? '' : 'hidden sm:inline-flex'}"
                 aria-label={extra.label}
+                aria-haspopup={extra.opensDialog ? 'dialog' : undefined}
                 title={extra.label}
                 tabindex={tab(extra.id)}
                 data-toolbar-item={extra.id}
@@ -341,8 +360,8 @@
             >
                 <Icon class="size-4" aria-hidden="true" />
             </button>
-        {/each}
-    {/if}
+        {/if}
+    {/each}
 
     <ToolbarMenu
         itemId="more"

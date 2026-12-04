@@ -4,12 +4,13 @@
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import { enhance } from '$app/forms';
     import { flushSync, tick } from 'svelte';
+    import { MediaQuery } from 'svelte/reactivity';
     import MarkdownRenderer from '#lib/components/MarkdownRenderer.svelte';
     import DraftChecks from '#lib/components/editor/DraftChecks.svelte';
     import EditorShortcutHint from '#lib/components/editor/EditorShortcutHint.svelte';
     import EditorStart from '#lib/components/editor/EditorStart.svelte';
     import FormattingHelp from '#lib/components/editor/FormattingHelp.svelte';
-    import MarkdownToolbar from '#lib/components/editor/MarkdownToolbar.svelte';
+    import MarkdownToolbar, { type ToolbarExtraItem } from '#lib/components/editor/MarkdownToolbar.svelte';
     import { sopOutline } from '#lib/markdown/outline.js';
     import type { ToolbarAction } from '#lib/markdown/toolbar.js';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
@@ -17,7 +18,10 @@
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
     import { hasOwnEdits, type DraftVersion } from '#lib/markdown/draftStart.js';
     import { replaceDraft } from '#lib/markdown/replaceDraft.js';
-    import { EyeIcon, FilePenIcon, LoaderCircleIcon, RocketIcon } from '@lucide/svelte';
+    import { blockAtOffset, blockElementId, previewScrollTop } from '#lib/markdown/previewBlocks.js';
+    import { rovingIndex } from '#lib/markdown/toolbar.js';
+    import { editorViewCookieAssignment, sideBySideMediaQuery, type EditorTab } from '#lib/editorView.js';
+    import { Columns2Icon, EyeIcon, FilePenIcon, LoaderCircleIcon, RocketIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
 
     interface FormResult {
@@ -39,7 +43,9 @@
         baseLoadFailed = false,
         content = $bindable(''),
         startedFrom = $bindable(null),
-        textarea = $bindable()
+        textarea = $bindable(),
+        editorTab = $bindable('edit'),
+        toolbarItems = []
     }: {
         sopId: string;
         form: FormResult | null;
@@ -60,6 +66,13 @@
         /** The version the text came from, shown under "What changed". */
         startedFrom?: DraftVersion | null;
         textarea?: HTMLTextAreaElement;
+        /**
+         * Edit, Side by side (from `xl` only) or Preview. The page widens the
+         * editor for Side by side; the choice is kept in the `editor_view` cookie.
+         */
+        editorTab?: EditorTab;
+        /** Extra toolbar buttons from the page (the "Assets" drawer button). */
+        toolbarItems?: ToolbarExtraItem[];
     } = $props();
 
     const statusLabels: Record<SOPVersionStatus, () => string> = {
@@ -97,8 +110,66 @@
     let changeSummary = $derived(form?.change_summary ?? '');
     
     let previewContent = $state('');
-    /** Switch between markdown source and rendered preview (full width of the editor card) */
-    let editorTab = $state<'edit' | 'preview'>('edit');
+
+    /** Side by side applies only from `xl`; below it the layout is Edit. Assume wide until measured. */
+    const wide = new MediaQuery(sideBySideMediaQuery, true);
+    const shownTab = $derived<EditorTab>(editorTab === 'split' && !wide.current ? 'edit' : editorTab);
+    const split = $derived(editorTab === 'split');
+    let tablist = $state<HTMLElement>();
+
+    function selectTab(tab: EditorTab) {
+        editorTab = tab;
+        if (tab !== 'preview') document.cookie = editorViewCookieAssignment(tab, location.protocol === 'https:');
+    }
+
+    /** Arrow keys, Home and End move between the visible tabs and select them. */
+    function onTabKeydown(e: KeyboardEvent) {
+        const tabs = [...(tablist?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [])].filter(
+            (el) => el.getClientRects().length > 0
+        );
+        const next = rovingIndex(tabs.indexOf(e.target as HTMLElement), e.key, tabs.length);
+        if (next === null) return;
+        e.preventDefault();
+        tabs[next].focus();
+        tabs[next].click();
+    }
+
+    /* Side by side: the preview scrolls to the block that holds the caret. */
+    const blockPrefix = $props.id();
+    let previewPane = $state<HTMLElement>();
+    let syncFrame = 0;
+
+    function queuePreviewSync() {
+        if (shownTab !== 'split' || syncFrame) return;
+        syncFrame = requestAnimationFrame(() => {
+            syncFrame = 0;
+            syncPreview();
+        });
+    }
+
+    function syncPreview() {
+        if (shownTab !== 'split' || !textarea || !previewPane) return;
+        const index = blockAtOffset(textarea.value, textarea.selectionStart);
+        if (index === null) return;
+        // The preview lags the text by the debounce; fall back to the nearest block above.
+        let block: HTMLElement | null = null;
+        for (let i = index; i >= 0 && !block; i--) block = document.getElementById(blockElementId(blockPrefix, i));
+        if (!block || !previewPane.contains(block)) return;
+        const top = block.getBoundingClientRect().top - previewPane.getBoundingClientRect().top + previewPane.scrollTop;
+        const target = previewScrollTop({
+            blockTop: top,
+            blockHeight: block.offsetHeight,
+            scrollTop: previewPane.scrollTop,
+            viewHeight: previewPane.clientHeight
+        });
+        if (target !== null) previewPane.scrollTop = target;
+    }
+
+    // Follow the caret again once the preview has re-rendered.
+    $effect(() => {
+        void previewContent;
+        if (shownTab === 'split') void tick().then(queuePreviewSync);
+    });
 
     // This effect handles both the initial load AND subsequent form errors
     $effect(() => {
@@ -131,11 +202,11 @@
         }
     }
 
-    // One debounce for the preview and the checks. Checks run only on the Edit tab,
-    // and again when the uploaded files change.
+    // One debounce for the preview and the checks. Checks run while the source is
+    // shown (Edit and Side by side), and again when the uploaded files change.
     $effect(() => {
         const next = content;
-        const checkNow = editorTab === 'edit';
+        const checkNow = editorTab !== 'preview';
         const options: CheckDraftOptions = { assets, sopTitle, outlineHints };
         const id = setTimeout(() => {
             previewContent = next;
@@ -145,7 +216,7 @@
     });
 
     async function goToLine(check: Check) {
-        editorTab = 'edit';
+        if (editorTab === 'preview') editorTab = 'edit';
         await tick();
         if (!textarea) return;
         const offset = lineStartOffset(textarea.value, check.line);
@@ -201,7 +272,7 @@
     /** Formatting help's Insert, Table… and Link… run the toolbar action on the textarea. */
     async function runFromHelp(action: ToolbarAction) {
         if (startChoices) startTyping();
-        if (editorTab !== 'edit') {
+        if (editorTab === 'preview') {
             editorTab = 'edit';
             await tick();
         }
@@ -291,14 +362,22 @@
             {/if}
 
             <div class="flex w-full shrink-0 items-center gap-2">
-            <div role="tablist" class="tabs tabs-boxed min-w-0 grow" aria-label={m.editor_view()}>
+            <div
+                bind:this={tablist}
+                role="tablist"
+                class="tabs tabs-box min-w-0 grow"
+                aria-label={m.editor_view()}
+            >
                 <button
                     type="button"
                     role="tab"
-                    aria-selected={editorTab === 'edit'}
+                    aria-selected={shownTab === 'edit'}
+                    aria-controls="sop-editor-panel-edit"
+                    tabindex={shownTab === 'edit' ? 0 : -1}
                     id="sop-editor-tab-edit"
-                    class="tab gap-1.5 grow sm:grow-0 {editorTab === 'edit' ? 'tab-active' : ''}"
-                    onclick={() => (editorTab = 'edit')}
+                    class="tab gap-1.5 grow sm:grow-0 {shownTab === 'edit' ? 'tab-active' : ''}"
+                    onkeydown={onTabKeydown}
+                    onclick={() => selectTab('edit')}
                 >
                     <FilePenIcon class="w-4 h-4 shrink-0" />
                     {m.editor_edit()}
@@ -306,10 +385,27 @@
                 <button
                     type="button"
                     role="tab"
-                    aria-selected={editorTab === 'preview'}
+                    aria-selected={shownTab === 'split'}
+                    aria-controls="sop-editor-panel-edit sop-editor-panel-preview"
+                    tabindex={shownTab === 'split' ? 0 : -1}
+                    id="sop-editor-tab-split"
+                    class="tab gap-1.5 hidden xl:inline-flex {split ? 'tab-active' : ''}"
+                    onkeydown={onTabKeydown}
+                    onclick={() => selectTab('split')}
+                >
+                    <Columns2Icon class="w-4 h-4 shrink-0" />
+                    {m.editor_side_by_side()}
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    aria-selected={shownTab === 'preview'}
+                    aria-controls="sop-editor-panel-preview"
+                    tabindex={shownTab === 'preview' ? 0 : -1}
                     id="sop-editor-tab-preview"
-                    class="tab gap-1.5 grow sm:grow-0 {editorTab === 'preview' ? 'tab-active' : ''}"
-                    onclick={() => (editorTab = 'preview')}
+                    class="tab gap-1.5 grow sm:grow-0 {shownTab === 'preview' ? 'tab-active' : ''}"
+                    onkeydown={onTabKeydown}
+                    onclick={() => selectTab('preview')}
                 >
                     <EyeIcon class="w-4 h-4 shrink-0" />
                     {m.editor_preview()}
@@ -318,9 +414,10 @@
             <FormattingHelp onrun={runFromHelp} />
             </div>
 
-            <div class="flex flex-col flex-grow min-h-0 w-full">
+            <!-- Side by side: source left, preview right, each scrolling on its own (xl only). -->
+            <div class="flex flex-col flex-grow min-h-0 w-full {split ? 'xl:grid xl:grid-cols-2 xl:gap-4' : ''}">
                 <div
-                    class="form-control flex flex-col w-full flex-grow min-h-0 {editorTab === 'edit' ? '' : 'hidden'}"
+                    class="form-control flex flex-col w-full flex-grow min-h-0 {editorTab === 'preview' ? 'hidden' : ''}"
                     role="tabpanel"
                     aria-labelledby="sop-editor-tab-edit"
                     id="sop-editor-panel-edit"
@@ -330,7 +427,7 @@
                     {/if}
                     <!-- The textarea stays in the form under the start choices; it is the posted field. -->
                     <div class:hidden={startChoices}>
-                        <MarkdownToolbar bind:this={toolbar} {textarea} controls="content" />
+                        <MarkdownToolbar bind:this={toolbar} {textarea} controls="content" extraItems={toolbarItems} />
                     </div>
                     <textarea
                         bind:this={textarea}
@@ -338,9 +435,12 @@
                         name="content"
                         aria-label={m.editor_document()}
                         bind:value={content}
-                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none"
-                        class:hidden={startChoices}
+                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none {split ? 'xl:h-[min(70vh,44rem)] xl:flex-grow-0' : ''}"
                         placeholder={m.editor_placeholder()}
+                        onkeyup={queuePreviewSync}
+                        onmouseup={queuePreviewSync}
+                        onfocus={queuePreviewSync}
+                        class:hidden={startChoices}
                         required={!startChoices}
                     ></textarea>
 
@@ -360,8 +460,9 @@
                     </div>
                 </div>
 
+                <!-- In Side by side the pane takes the row's height without adding to it (h-0 min-h-full). -->
                 <div
-                    class="flex flex-col flex-grow min-h-0 border border-base-300 rounded-box bg-base-100 overflow-hidden {editorTab === 'preview' ? '' : 'hidden'}"
+                    class="flex-col flex-grow min-h-0 border border-base-300 rounded-box bg-base-100 overflow-hidden {editorTab === 'preview' ? 'flex' : split ? 'hidden xl:flex xl:h-0 xl:min-h-full' : 'hidden'}"
                     role="tabpanel"
                     aria-labelledby="sop-editor-tab-preview"
                     id="sop-editor-panel-preview"
@@ -372,7 +473,8 @@
                         {m.editor_preview()}
                     </div>
                     <div
-                        class="p-4 overflow-y-auto flex-grow min-h-[min(55vh,520px)]"
+                        bind:this={previewPane}
+                        class="p-4 overflow-y-auto flex-grow min-h-[min(55vh,520px)] {split ? 'xl:min-h-0' : ''}"
                         role="region"
                         aria-label={m.editor_preview_region()}
                         tabindex="-1"
@@ -382,7 +484,7 @@
                                 {m.editor_preview_empty()}
                             </p>
                         {:else}
-                            <MarkdownRenderer content={previewContent} {assets} />
+                            <MarkdownRenderer content={previewContent} {assets} blockIdPrefix={blockPrefix} />
                         {/if}
                     </div>
                 </div>

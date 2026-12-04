@@ -2,12 +2,15 @@
     import type { PageData, ActionData } from './$types';
     import SopVersionEditor from '#lib/components/editor/SopVersionEditor.svelte';
     import SopEditorAssetSidebar from '#lib/components/editor/SopEditorAssetSidebar.svelte';
-    import { NotebookPenIcon } from '@lucide/svelte';
+    import type { ToolbarExtraItem } from '#lib/components/editor/MarkdownToolbar.svelte';
+    import { NotebookPenIcon, PaperclipIcon, XIcon } from '@lucide/svelte';
+    import { MediaQuery } from 'svelte/reactivity';
     import IdBadge from '#lib/components/IdBadge.svelte';
   import Card from '#lib/components/Card.svelte';
   import CardPageHeading from '#lib/components/CardPageHeading.svelte';
   import * as m from '#lib/paraglide/messages.js';
     import { showStartChoices, type DraftVersion } from '#lib/markdown/draftStart.js';
+    import { sideBySideMediaQuery, type EditorTab } from '#lib/editorView.js';
 
     let { data, form }: { data: PageData, form: ActionData } = $props();
 
@@ -34,11 +37,55 @@
             startedTyping
         })
     );
+
+    /**
+     * Side by side (from xl only, remembered in the `editor_view` cookie): the
+     * editor takes the full width and the sidebar moves into a drawer. Every
+     * class that does this is `xl:`, so nothing changes below xl.
+     */
+    // svelte-ignore state_referenced_locally
+    let editorTab = $state<EditorTab>(data.editorView);
+    const split = $derived(editorTab === 'split');
+    const wide = new MediaQuery(sideBySideMediaQuery, true);
+    let assetDrawer = $state<HTMLDialogElement>();
+
+    const assetCount = $derived((data.assets ?? []).length);
+    const toolbarItems = $derived<ToolbarExtraItem[]>(
+        split
+            ? [
+                  {
+                      id: 'assets',
+                      label: m.editor_assets_count({ count: assetCount }),
+                      icon: PaperclipIcon,
+                      onSelect: () => assetDrawer?.showModal(),
+                      xlOnly: true,
+                      opensDialog: true
+                  }
+              ]
+            : []
+    );
+
+    // Below xl the sidebar is back in the page, so the drawer must not stay open.
+    $effect(() => {
+        if (!wide.current) assetDrawer?.close();
+    });
 </script>
 
 <svelte:head>
     <title>{m.page_new_version()}</title>
 </svelte:head>
+
+<!-- One declaration for the grid column and the drawer, so both get the same props. -->
+{#snippet assetSidebar()}
+    <SopEditorAssetSidebar
+        assets={data.assets ?? []}
+        bind:content={documentContent}
+        textarea={draftTextarea}
+        wordImport={!startChoices}
+        onreplace={() => (startedFrom = null)}
+        {form}
+    />
+{/snippet}
 
 <div class="flex flex-col gap-6">
     <Card>
@@ -56,7 +103,7 @@
     </Card>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div class="lg:col-span-2">
+        <div class="lg:col-span-2 {split ? 'xl:col-span-3' : ''}">
             <SopVersionEditor
                 sopId={data.sop.id}
                 sopTitle={data.sop.title}
@@ -68,19 +115,42 @@
                 bind:content={documentContent}
                 bind:startedFrom
                 bind:textarea={draftTextarea}
+                bind:editorTab
+                {toolbarItems}
                 {form}
             />
         </div>
 
-        <div>
-            <SopEditorAssetSidebar
-                assets={data.assets ?? []}
-                bind:content={documentContent}
-                textarea={draftTextarea}
-                wordImport={!startChoices}
-                onreplace={() => (startedFrom = null)}
-                {form}
-            />
+        <div class={split ? 'xl:hidden' : ''}>
+            {@render assetSidebar()}
         </div>
     </div>
 </div>
+
+{#if split}
+    <!-- Native modal dialog: focus stays inside while open, Escape closes it. -->
+    <dialog
+        bind:this={assetDrawer}
+        class="modal modal-end"
+        aria-label={m.editor_assets()}
+    >
+        <div class="modal-box w-[26rem] max-w-[90vw] border-l border-base-300 bg-base-100 p-4 shadow-overlay">
+            <div class="mb-2 flex justify-end">
+                <form method="dialog">
+                    <button
+                        type="submit"
+                        class="btn btn-ghost btn-sm btn-square"
+                        aria-label={m.editor_assets_close()}
+                        title={m.editor_assets_close()}
+                    >
+                        <XIcon class="size-4" aria-hidden="true" />
+                    </button>
+                </form>
+            </div>
+            {@render assetSidebar()}
+        </div>
+        <form method="dialog" class="modal-backdrop">
+            <button type="submit" tabindex="-1">{m.editor_assets_close()}</button>
+        </form>
+    </dialog>
+{/if}
