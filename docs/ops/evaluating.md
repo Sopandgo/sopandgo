@@ -1,6 +1,10 @@
 # Evaluating SOPandGO
 
-Use this guide if you want to try SOPandGO on your own machine before deploying it for a lab. There is no hosted multi-tenant demo — evaluation means running the Docker stack locally with sample data.
+Use this guide if you want to try SOPandGO before deploying it for a lab.
+
+## Look first: the online demo
+
+[demo.sopandgo.com](https://demo.sopandgo.com) is a read-only demo with sample SOPs. There is nothing to install and no password. You browse as a researcher, and a banner switches to an auditor, who reads the audit log. Writing, signing, and the admin area are switched off there. To try those, run SOPandGO on your own machine with the steps below.
 
 ## Prerequisites
 
@@ -67,7 +71,7 @@ Six short sample SOPs, each tagged *Demo* plus topic tags (*Molecular Biology*, 
 2. Open the **home dashboard** — two SOPs wait for a signature, plus favorites and recently published versions.
 3. Browse the **library** (`/sops`), filter by a tag, and open a seeded SOP. On *Chemical Spill Response*, compare v1 with v2.
 4. Open a published version: read the Markdown, and check acknowledgments if your role allows it.
-5. Sign in as **`manager@demo.local`** and continue the *Bacterial Glycerol Stock Preparation* **draft**: a new version opens with the draft's text. To try Word import, use **Replace with Word document…** in the editor's sidebar. A new SOP's first version instead opens with start choices: an SOP outline, **Import from Word**, or an empty document.
+5. Sign in as **`manager@demo.local`** and continue the *Bacterial Glycerol Stock Preparation* **draft**: a new version opens with the draft's text. Add a table or a link from the toolbar, paste a few spreadsheet cells, or drop an image onto the text. On a wide screen, **Side by side** shows the finished page while you type. To try Word import, use **Replace with Word document…** in the editor's sidebar. A new SOP's first version instead opens with start choices: an SOP outline, **Import from Word**, or an empty document.
 6. Sign in as **`qa@demo.local`** (or admin) and approve the waiting *Autoclave Operation* release candidate. The researcher then has a new SOP version to sign.
 7. As **admin**, skim **Settings** (language, the required second factor, email, branding, optional Slack / Gotify / webhook integrations, optional error reporting to Sentry or GlitchTip, and **Backup** — export a `.zip` once so you know the path works), **Audit**, and **Integrity** (run the system check once; it re-hashes every file and verifies the audit chain).
 

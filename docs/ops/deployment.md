@@ -2,7 +2,7 @@
 
 This document describes how to deploy SOPandGO in a typical self-hosted environment. It is intended for administrators and technical staff responsible for running the system in a lab, university, or small organization.
 
-Trying the product locally with sample data first? See [Evaluating sopandgo](./evaluating.md). Version tags and GitHub Releases: [Releasing](./releasing.md).
+Trying the product locally with sample data first? See [Evaluating SOPandGO](./evaluating.md). Version tags and GitHub Releases: [Releasing](./releasing.md).
 
 ## Deployment model
 
@@ -11,6 +11,7 @@ SOPandGO is designed to run as a **single self-hosted service**.
 Key properties:
 - **App container**: One image (**`sopandgo`**) runs Caddy, the Go API, and the SvelteKit Node server together.
 - **PDF (optional)**: Compose also runs **Gotenberg** by default when PDF export is enabled; see root `docker-compose.yml` and `.env.example`.
+- **No database server**: SQLite and plain files. Release images are built for `linux/amd64` and `linux/arm64`.
 - **Persistent Storage**: One data volume for all database and file assets.
 - **Configuration**: Sane defaults in compose; override with a root **`.env`** (from **`.env.example`**) for `ORIGIN`, mail encryption key, ports, and PDF-related variables.
 
@@ -92,7 +93,7 @@ The Go backend does **not** read a `.env` file on its own. With **Docker Compose
 
 ### Email (SMTP, Resend, or manual links)
 
-Outgoing mail (user invites, password resets) is **not** configured via `SMTP_HOST` / `SMTP_USER` style environment variables. Credentials live in SQLite and are encrypted with `SECRET_ENCRYPTION_KEY`.
+Outgoing mail (user invites, password resets, sign-in codes, publish notices) is **not** configured via `SMTP_HOST` / `SMTP_USER` style environment variables. Credentials live in SQLite and are encrypted with `SECRET_ENCRYPTION_KEY`.
 
 **How mail is delivered** (`/admin/settings/email`): the **SMTP** and **Resend** cards each get an on/off toggle in their header once their settings are saved, like the integration channels. At most one is on; switching one on switches the other off.
 
@@ -107,7 +108,7 @@ Outgoing mail (user invites, password resets) is **not** configured via `SMTP_HO
 
 To go back to manual links, switch the transport off; its saved settings stay. The API still exposes `mail_mode` and `mail_transport`; `effective_mail_mode` in `GET /api/admin/settings/email` is what invites and resets actually use.
 
-Mail sends invites, password resets, a test email, and optional notices when a version is published, to other active users who can reader-sign. Publish notices are skipped in `manual_links` mode. A failed send leaves the version published. Reminder digests for pending acknowledgments are not sent. Emails for a release candidate, a rejection, or an archive are not sent. The home dashboard lists each person's own pending signatures.
+Mail sends invites, password resets, emailed sign-in codes (see [Two-factor authentication](#two-factor-authentication)), a test email, and optional notices when a version is published, to other active users who can reader-sign. Publish notices are skipped in `manual_links` mode. A failed send leaves the version published. Reminder digests for pending acknowledgments are not sent. Emails for a release candidate, a rejection, or an archive are not sent. The home dashboard lists each person's own pending signatures.
 
 ### Outbound integrations (Slack, Gotify, webhook)
 
