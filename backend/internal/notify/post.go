@@ -91,7 +91,42 @@ func scrub(text, endpoint string, secrets []string) string {
 	// Longest first, so a whole URL goes before the path inside it.
 	sort.Slice(forms, func(i, j int) bool { return len(forms[i]) > len(forms[j]) })
 	for _, f := range forms {
-		text = strings.ReplaceAll(text, f, redacted)
+		if len(f) < minSubstringSecret {
+			text = replaceWholeWord(text, f)
+		} else {
+			text = strings.ReplaceAll(text, f, redacted)
+		}
 	}
 	return text
+}
+
+// minSubstringSecret is the length from which a secret is redacted wherever
+// it appears. A shorter one ("ab") would also match inside ordinary words
+// ("about") and garble the error, so it is redacted only as a whole word.
+const minSubstringSecret = 8
+
+// replaceWholeWord redacts each occurrence of word that is not part of a
+// longer run of letters and digits.
+func replaceWholeWord(text, word string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(text, word)
+		if i < 0 {
+			b.WriteString(text)
+			return b.String()
+		}
+		end := i + len(word)
+		whole := (i == 0 || !isWordByte(text[i-1])) && (end == len(text) || !isWordByte(text[end]))
+		b.WriteString(text[:i])
+		if whole {
+			b.WriteString(redacted)
+		} else {
+			b.WriteString(word)
+		}
+		text = text[end:]
+	}
+}
+
+func isWordByte(c byte) bool {
+	return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
 }

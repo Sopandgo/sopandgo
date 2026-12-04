@@ -22,7 +22,7 @@ Titles and sentences use the organization language (`app_settings.default_locale
 
 1. **`SettingsStore`** — encrypted CRUD + public DTO (no secrets returned). A malformed or wrong-scheme URL is refused with `ErrInvalidURL`, an invalid-kind error whose message says which form is required.
 2. **`Service.Dispatch`** — fan-out after domain commit; failures are audited (`notification_sent` / `notification_failed`) and never roll back the domain action.
-   Every channel sends through `postJSON` (`post.go`). Its errors name the destination's scheme and host only and replace the channel's secrets (Slack URL, Gotify token, webhook URL and bearer) with `[redacted]`, also inside a quoted response body, so error text is safe to log, audit and return to an admin. Echoes are caught JSON-escaped (`\/`) and URL-encoded too, and a URL secret's path and query are hidden on their own. The default client refuses redirects to another host.
+   Every channel sends through `postJSON` (`post.go`). Its errors name the destination's scheme and host only and replace the channel's secrets (Slack URL, Gotify token, webhook URL and bearer) with `[redacted]`, also inside a quoted response body, so error text is safe to log, audit and return to an admin. Echoes are caught JSON-escaped (`\/`) and URL-encoded too, and a URL secret's path and query are hidden on their own. A secret shorter than 8 characters is redacted only as a whole word, so a bearer like `ab` doesn't garble "about". The default client refuses redirects to another host.
 3. **`Service.SendTest`** — pings one channel using stored credentials (even if currently disabled).
 4. **`Service.Silence`** — demo mode: `Dispatch` sends nothing and `SendTest` returns `ErrSilenced`, whatever the stored settings say.
 

@@ -24,7 +24,7 @@ func (s *Service) SendWelcomeEmail(recipientEmail string, userID string, locale 
 			"status":    "failed",
 		}
 
-		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityEmail, userID, nil, payload)
+		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityUser, userID, nil, payload)
 		if err != nil {
 			// In production, use a proper logger like zap/logrus here
 			fmt.Printf("WARNING: Failed to write audit log for email sent: %v\n", err)
@@ -71,7 +71,7 @@ func (s *Service) SendUserWelcomeEmail(recipientEmail, userID, userDisplayName, 
 			"status":    "failed",
 		}
 
-		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityEmail, userID, nil, payload)
+		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityUser, userID, nil, payload)
 		if err != nil {
 			// In production, use a proper logger like zap/logrus here
 			fmt.Printf("WARNING: Failed to write audit log for email send failure: %v\n", err)
@@ -87,7 +87,7 @@ func (s *Service) SendUserWelcomeEmail(recipientEmail, userID, userDisplayName, 
 		"status":    "sent",
 	}
 
-	err := s.auditor.Log(nil, audit.EventEmailSent, audit.EntityEmail, userID, nil, payload)
+	err := s.auditor.Log(nil, audit.EventEmailSent, audit.EntityUser, userID, nil, payload)
 	if err != nil {
 		// In production, use a proper logger like zap/logrus here
 		fmt.Printf("WARNING: Failed to write audit log for email sent: %v\n", err)
@@ -154,7 +154,7 @@ func (s *Service) SendPasswordResetEmail(recipientEmail, userID, userDisplayName
 			"status":    "failed",
 		}
 
-		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityEmail, userID, nil, payload)
+		err := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityUser, userID, nil, payload)
 		if err != nil {
 			// In production, use a proper logger like zap/logrus here
 			fmt.Printf("WARNING: Failed to write audit log for email send failure: %v\n", err)
@@ -192,7 +192,7 @@ func (s *Service) SendTwoFactorCodeEmail(recipientEmail, userID, userDisplayName
 			"template":  "two_factor_code_v1",
 			"status":    "failed",
 		}
-		if logErr := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityEmail, userID, nil, payload); logErr != nil {
+		if logErr := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityUser, userID, nil, payload); logErr != nil {
 			log.Printf("WARNING: Failed to write audit log for sign-in code failure: %v", logErr)
 		}
 		return fmt.Errorf("failed to send sign-in code: %w", err)

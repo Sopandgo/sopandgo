@@ -288,3 +288,78 @@ func TestNotify_EchoedSecretsAreRedactedInEveryEncoding(t *testing.T) {
 		t.Errorf("audit log exposes the webhook URL secret")
 	}
 }
+
+func TestNotify_ShortSecretIsRedactedOnlyAsAWholeWord(t *testing.T) {
+	echo := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		fmt.Fprint(w, "about the abstract: token ab rejected")
+	}))
+	defer echo.Close()
+
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
+		"enabled": true, "url": echo.URL, "bearer_token": "ab",
+	}); rec.Code != http.StatusNoContent {
+		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
+	}
+	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)
+	if !strings.Contains(rec.Body.String(), "about the abstract: token [redacted] rejected") {
+		t.Fatalf("want the bearer redacted and the rest of the error intact, got %s", rec.Body.String())
+	}
+}
+
+func TestMail_EveryEmailAuditEntryIsKeyedByTheUser(t *testing.T) {
+	env := testenv.New(t)
+	admin := newAdminClient(t, env)
+	if err := env.SMTPSettings.SetMailMode(mail.MailModeSMTP); err != nil {
+		t.Fatal(err)
+	}
+
+	userIDs := map[string]bool{}
+	for i, fail := range []bool{false, true} {
+		env.MockMailSender.SetFail(fail)
+		rec := admin.do(http.MethodPost, "/api/admin/users/register", map[string]any{
+			"display_name": fmt.Sprintf("Invitee %d", i),
+			"email":        fmt.Sprintf("invitee%d@keyed.local", i),
+			"role":         auth.RoleViewer,
+		})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("register: %d %s", rec.Code, rec.Body.String())
+		}
+		var out struct {
+			ID string `json:"id"`
+		}
+		json.Unmarshal(rec.Body.Bytes(), &out)
+		userIDs[out.ID] = true
+
+		if rec := admin.do(http.MethodPost, "/api/admin/users/"+out.ID+"/reset-password", nil); rec.Code != http.StatusOK {
+			t.Fatalf("reset: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	env.MockMailSender.SetFail(false)
+
+	var checked int
+	for _, eventType := range []string{"email_sent", "email_failed"} {
+		rec := admin.do(http.MethodGet, "/api/admin/audit-logs?limit=100&type="+eventType, nil)
+		var out struct {
+			Events []struct {
+				EntityID   string `json:"entity_id"`
+				EntityType string `json:"entity_type"`
+				Payload    string `json:"payload"`
+			} `json:"events"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, ev := range out.Events {
+			checked++
+			if ev.EntityType != "user" || !userIDs[ev.EntityID] {
+				t.Errorf("%s keyed by %s %q, want user in %v (payload %s)", eventType, ev.EntityType, ev.EntityID, userIDs, ev.Payload)
+			}
+		}
+	}
+	if checked != 4 {
+		t.Fatalf("want 4 email audit entries (invite and reset, sent and failed), got %d", checked)
+	}
+}
