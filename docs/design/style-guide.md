@@ -332,7 +332,7 @@ The formatting toolbar on the draft editor's markdown textarea (`MarkdownToolbar
 1. **Heading** menu with words, each shown at its size: Section, Subsection, Minor heading, Normal text. No "H2", and no `#` title heading, because the page already shows the SOP title.
 2. Bold, Italic, Strikethrough.
 3. Bulleted list, Numbered list, Checklist, Quote or note, Decrease indent, Increase indent.
-4. Link, Image, Table (they open dialogs once those exist).
+4. Link, Image (they open dialogs once those exist), Table (a size picker: a grid of buttons in a small non-modal popup, `aria-haspopup="dialog"`, arrow keys move the highlight, with "More options…" for the table dialog).
 5. Code, Divider.
 
 **Keyboard**: `role="toolbar"` with an `aria-label` and `aria-controls` pointing at the textarea. Roving tabindex: one Tab stop, Left and Right arrows (and Home, End) move between buttons. Menu buttons have `aria-haspopup="menu"` and `aria-expanded`; Down arrow opens, Up and Down move, Escape closes and returns focus to the button. After every action focus goes back to the textarea with the new selection. Tab is never taken inside the textarea (no keyboard trap); indent is Ctrl+] / Ctrl+[ or the toolbar.

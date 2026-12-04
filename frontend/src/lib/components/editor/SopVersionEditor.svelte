@@ -8,6 +8,7 @@
     import DraftChecks from '#lib/components/editor/DraftChecks.svelte';
     import EditorShortcutHint from '#lib/components/editor/EditorShortcutHint.svelte';
     import MarkdownToolbar from '#lib/components/editor/MarkdownToolbar.svelte';
+    import TableTools from '#lib/components/editor/TableTools.svelte';
     import { applyEdit } from '#lib/components/editor/applyEdit.js';
     import { checkDraft, lineStartOffset, type Check, type CheckDraftOptions } from '#lib/markdown/checks.js';
     import type { SOPAsset, SOPVersionStatus } from '#lib/sdk/types.js';
@@ -101,6 +102,7 @@
     const PREVIEW_DEBOUNCE_MS = 200;
 
     let draftChecks = $state<ReturnType<typeof DraftChecks> | null>(null);
+    let tableTools = $state<ReturnType<typeof TableTools> | null>(null);
     let checks = $state<Check[]>([]);
     let checksExpanded = $state(false);
     /** Set when Publish was stopped in the browser; cleared once nothing blocks any more. */
@@ -276,7 +278,8 @@
                     aria-labelledby="sop-editor-tab-edit"
                     id="sop-editor-panel-edit"
                 >
-                    <MarkdownToolbar {textarea} controls="content" />
+                    <MarkdownToolbar {textarea} controls="content" ontable={(state) => tableTools?.open(state)} />
+                    <TableTools bind:this={tableTools} {textarea} />
                     <textarea
                         bind:this={textarea}
                         id="content"
@@ -296,6 +299,7 @@
                             bind:expanded={checksExpanded}
                             onGoTo={goToLine}
                             onFix={applyFix}
+                            onEditTable={(check) => tableTools?.openAtLine(check.line)}
                         >
                             {#snippet trailing()}
                                 <EditorShortcutHint />
