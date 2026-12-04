@@ -3,7 +3,6 @@
     import Card from '#lib/components/Card.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import ListRow from '#lib/components/ListRow.svelte';
-    import { enhance } from '$app/forms';
     import { tick } from 'svelte';
     import { replaceDraft } from '#lib/markdown/replaceDraft.js';
     import {
@@ -19,13 +18,21 @@
     import * as m from '#lib/paraglide/messages.js';
     import type { SOPAsset } from '#lib/sdk/types.js';
     import { assetKind, assetUrl, usedAssetIds, type AssetKind } from '#lib/sopAssets.js';
-    import type { ActionData } from '../../../routes/(app)/sops/[sop_id]/new/$types';
 
-    let { assets = [], form, content = $bindable(''), textarea, onreplace, oninsert, wordImport = true }: {
+    let {
+        assets = [],
+        content = $bindable(''),
+        textarea,
+        onreplace,
+        oninsert,
+        onupload,
+        uploading = false,
+        uploadError = null,
+        wordImport = true
+    }: {
         assets?: SOPAsset[] | null;
         /** Show the Word card; hidden while the editor's start choices offer Word import. */
         wordImport?: boolean;
-        form: ActionData;
         content?: string;
         /** The editor's textarea, so a Word import replaces the draft as one undoable step. */
         textarea?: HTMLTextAreaElement;
@@ -36,12 +43,26 @@
          * its insert path (DraftEditor.insertAsset); without it the rows have no button.
          */
         oninsert?: (asset: SOPAsset) => void;
+        /**
+         * Uploads a chosen file (the page passes DraftEditor.upload, which paste and
+         * drop use too). It does not submit a form, so typed fields keep their text.
+         */
+        onupload: (file: File) => unknown;
+        /** An upload is running (from here, a paste or a drop). */
+        uploading?: boolean;
+        /** The last upload's error, from any of those. */
+        uploadError?: string | null;
     } = $props();
 
     let safeAssets = $derived(assets ?? []);
 
-    let uploading = $state(false);
     let fileInput: HTMLInputElement;
+
+    function onFileChosen(input: HTMLInputElement) {
+        const file = input.files?.[0];
+        input.value = '';
+        if (file) void onupload(file);
+    }
     let docxInput: HTMLInputElement | undefined = $state();
     let importing = $state(false);
     let importError = $state<string | null>(null);
@@ -158,8 +179,8 @@
             
             <div class="divider my-1"></div>
 
-            {#if form?.uploadError}
-                <Alert type="error" message={form.uploadError} compact class="mb-2" />
+            {#if uploadError}
+                <Alert type="error" message={uploadError} compact class="mb-2" />
             {/if}
 
             {#if safeAssets.length > 0}
@@ -247,32 +268,15 @@
         </div>
     </Card>
     
-    <form 
-        method="POST" 
-        action="?/upload" 
-        enctype="multipart/form-data"
-        use:enhance={() => {
-            uploading = true;
-            return async ({ update }) => {
-                await update();
-                uploading = false;
-                if (fileInput) fileInput.value = ''; 
-            };
-        }}
+    <input
+        bind:this={fileInput}
+        type="file"
         class="hidden"
-    >
-        <input 
-            bind:this={fileInput}
-            type="file" 
-            name="file" 
-            accept="image/*,application/pdf"
-            onchange={(e) => {
-                 if (e.currentTarget.files?.length) {
-                     e.currentTarget.form?.requestSubmit();
-                 }
-            }}
-        />
-    </form>
+        accept="image/*,application/pdf"
+        aria-hidden="true"
+        tabindex="-1"
+        onchange={(e) => onFileChosen(e.currentTarget)}
+    />
     
     <Alert type="info" role="note" class="text-sm">
         <strong>{m.editor_tip()}</strong> {m.editor_tip_body()}

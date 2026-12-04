@@ -24,6 +24,14 @@
     import { replaceDraft } from '#lib/markdown/replaceDraft.js';
     import { blockAtOffset, blockElementId, previewScrollTop } from '#lib/markdown/previewBlocks.js';
     import { rovingIndex } from '#lib/markdown/toolbar.js';
+    import { insertBlock } from '#lib/markdown/edits.js';
+    import {
+        classifyPaste,
+        droppedFileKind,
+        pastedAsPlainEdit,
+        screenshotName,
+        type ConvertedPaste
+    } from '#lib/markdown/paste.js';
     import { editorViewCookieAssignment, sideBySideMediaQuery, type EditorTab } from '#lib/editorView.js';
     import { Columns2Icon, EyeIcon, FilePenIcon, LoaderCircleIcon, RocketIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -114,8 +122,16 @@
     }
 
     let publishing = $state(false);
-    let changeSummary = $derived(form?.change_summary ?? '');
-    
+    /*
+     * Local state, so typed text survives action results. Uploads don't change
+     * `form` (uploadDraftAsset), and a failed Publish sends the summary back.
+     */
+    // svelte-ignore state_referenced_locally
+    let changeSummary = $state(form?.change_summary ?? '');
+    $effect(() => {
+        if (form?.change_summary !== undefined) changeSummary = form.change_summary;
+    });
+
     let previewContent = $state('');
 
     /** Side by side applies only from `xl`; below it the layout is Edit. Assume wide until measured. */
@@ -268,6 +284,123 @@
     }
 
     let toolbar = $state<ReturnType<typeof MarkdownToolbar>>();
+
+    /*
+     * Smart paste and drop (docs/dev/architecture.md → Draft editor and preview).
+     * lib/markdown/paste.ts decides; uploads and inserts go through the DraftEditor.
+     */
+
+    /** The last converted paste, for "Paste as plain text instead". */
+    let converted = $state<(ConvertedPaste & { kind: 'table' | 'html' }) | null>(null);
+    /** Ctrl+Shift+V was pressed: the paste that follows stays plain text. */
+    let plainPasteNext = false;
+    let dropActive = $state(false);
+
+    // The notice goes once the converted text is changed.
+    $effect(() => {
+        if (converted && !pastedAsPlainEdit(content, converted)) converted = null;
+    });
+
+    function onEditorKeydown(e: KeyboardEvent) {
+        plainPasteNext = (e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'v';
+    }
+
+    function onEditorKeyup() {
+        plainPasteNext = false;
+        queuePreviewSync();
+    }
+
+    function onPaste(e: ClipboardEvent) {
+        const plainOnly = plainPasteNext;
+        plainPasteNext = false;
+        if (!e.clipboardData || !textarea) return;
+        const decision = classifyPaste(e.clipboardData, { plainOnly });
+        if (decision.kind === 'default' || (decision.kind === 'images' && !editor)) {
+            converted = null;
+            return;
+        }
+        e.preventDefault();
+        if (decision.kind === 'images') {
+            void uploadPastedImages(decision.files);
+            return;
+        }
+        const state = { text: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd };
+        // A table, or anything with more than one line, is set off as its own block.
+        const edit =
+            decision.kind === 'table' || decision.markdown.includes('\n')
+                ? insertBlock(state, decision.markdown)
+                : (() => {
+                      const from = Math.min(state.start, state.end);
+                      const caret = from + decision.markdown.length;
+                      return { from, to: Math.max(state.start, state.end), insert: decision.markdown, selectStart: caret, selectEnd: caret };
+                  })();
+        applyEdit(textarea, edit);
+        content = textarea.value;
+        converted = { kind: decision.kind, from: edit.from, markdown: edit.insert, plain: decision.plain };
+    }
+
+    function pasteAsPlain() {
+        const edit = textarea && converted ? pastedAsPlainEdit(textarea.value, converted) : null;
+        converted = null;
+        if (!textarea || !edit) return;
+        applyEdit(textarea, edit);
+        content = textarea.value;
+    }
+
+    /** Screenshots get a dated name, since every pasted image is called image.png. */
+    async function uploadPastedImages(files: File[]) {
+        if (!editor) return;
+        const taken = assets.map((a) => a.file_name);
+        for (const file of files) {
+            const name = screenshotName(new Date(), file.type, taken);
+            taken.push(name);
+            await editor.uploadAndInsert(file, {
+                name,
+                placeholder: m.editor_paste_uploading({ name }),
+                askCaption: files.length === 1
+            });
+        }
+    }
+
+    function draggingFiles(e: DragEvent): boolean {
+        return !!editor && !!e.dataTransfer?.types.includes('Files');
+    }
+
+    function onDragOver(e: DragEvent) {
+        if (!draggingFiles(e)) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+        dropActive = true;
+    }
+
+    /** The offset in the text under the pointer, where browsers can tell. */
+    function dropOffset(e: DragEvent): number | undefined {
+        const doc = document as Document & {
+            caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+        };
+        const pos = doc.caretPositionFromPoint?.(e.clientX, e.clientY);
+        return pos && pos.offsetNode === textarea ? pos.offset : undefined;
+    }
+
+    /** Dropped images and PDFs upload and land where they were dropped; other types are refused. */
+    async function onDrop(e: DragEvent) {
+        dropActive = false;
+        if (!draggingFiles(e) || !editor) return;
+        e.preventDefault();
+        const files = Array.from(e.dataTransfer?.files ?? []);
+        let at = dropOffset(e);
+        const refused: string[] = [];
+        const accepted = files.filter((f) => (droppedFileKind(f) ? true : (refused.push(f.name), false)));
+        for (const file of accepted) {
+            await editor.uploadAndInsert(file, {
+                placeholder: m.editor_paste_uploading({ name: file.name }),
+                at,
+                askCaption: accepted.length === 1
+            });
+            at = undefined;
+        }
+        if (refused.length) editor.uploadError = m.editor_drop_type({ name: refused.join(', ') });
+    }
 
     /** Hide the start choices and focus the empty textarea at once, so a pressed key lands in it. */
     function startTyping() {
@@ -468,14 +601,36 @@
                         name="content"
                         aria-label={m.editor_document()}
                         bind:value={content}
-                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none {split ? 'xl:h-[min(70vh,44rem)] xl:flex-grow-0' : ''}"
+                        class="textarea w-full font-mono flex-grow min-h-[min(55vh,520px)] text-sm leading-relaxed rounded-t-none {split ? 'xl:h-[min(70vh,44rem)] xl:flex-grow-0' : ''} {dropActive ? 'outline-2 outline-dashed outline-primary' : ''}"
                         placeholder={m.editor_placeholder()}
-                        onkeyup={queuePreviewSync}
+                        onkeydown={onEditorKeydown}
+                        onkeyup={onEditorKeyup}
+                        onpaste={onPaste}
+                        ondragover={onDragOver}
+                        ondragleave={() => (dropActive = false)}
+                        ondrop={onDrop}
                         onmouseup={queuePreviewSync}
                         onfocus={queuePreviewSync}
                         class:hidden={startChoices}
                         required={!startChoices}
                     ></textarea>
+
+                    <!-- After a converted paste, or while files are dragged over the text. -->
+                    <div role="status" class:hidden={startChoices}>
+                        {#if dropActive}
+                            <p class="pt-2 text-xs text-base-content/70">{m.editor_drop_hint()}</p>
+                        {:else if converted}
+                            <div class="flex flex-wrap items-center gap-2 pt-2 text-xs">
+                                <span>{converted.kind === 'table' ? m.editor_paste_table() : m.editor_paste_formatted()}</span>
+                                <button type="button" class="btn btn-xs" onclick={pasteAsPlain}>
+                                    {m.editor_paste_as_plain()}
+                                </button>
+                                <button type="button" class="btn btn-ghost btn-xs" onclick={() => (converted = null)}>
+                                    {m.editor_paste_dismiss()}
+                                </button>
+                            </div>
+                        {/if}
+                    </div>
 
                     <!-- Status line: draft-check summary, then the shortcut hint at its end. -->
                     <div class="pt-2" class:hidden={startChoices}>

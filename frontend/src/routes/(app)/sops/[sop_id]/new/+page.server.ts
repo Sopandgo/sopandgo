@@ -74,7 +74,7 @@ export const actions: Actions = {
         }
     },
 
-    // Action to Upload an Asset (called from the sidebar)
+    // Action to upload an asset (called by uploadDraftAsset: sidebar, image dialog, paste and drop)
     upload: async ({ request, locals, params }) => {
         const formData = await request.formData();
         const file = formData.get('file') as File;

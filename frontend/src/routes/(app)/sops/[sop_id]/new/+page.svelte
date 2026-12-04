@@ -12,6 +12,7 @@
     import { showStartChoices, type DraftVersion } from '#lib/markdown/draftStart.js';
     import { sideBySideMediaQuery, type EditorTab } from '#lib/editorView.js';
     import { DraftEditor } from '#lib/components/editor/draftEditor.svelte.js';
+    import { uploadDraftAsset } from '#lib/components/editor/uploadDraftAsset.js';
     import type { SOPAsset } from '#lib/sdk/types.js';
 
     let { data, form }: { data: PageData, form: ActionData } = $props();
@@ -27,8 +28,12 @@
     /** The version the text came from; null for an empty start or after a Word import. */
     // svelte-ignore state_referenced_locally
     let startedFrom = $state<DraftVersion | null>(data.base);
-    /** The insert path: the editor binds its textarea here; the sidebar inserts through it. */
-    const editor = new DraftEditor();
+    /**
+     * The insert path: the editor binds its textarea here; the sidebar inserts
+     * through it. Uploads (sidebar button, paste, drop) go through it too, so
+     * they share the sidebar's error alert.
+     */
+    const editor = new DraftEditor({ upload: uploadDraftAsset });
 
     /** An SOP's first version offers start choices (outline, Word, typing) while the draft is empty. */
     let startedTyping = $state(false);
@@ -96,7 +101,9 @@
         oninsert={insertAsset}
         wordImport={!startChoices}
         onreplace={() => (startedFrom = null)}
-        {form}
+        onupload={(file) => editor.upload(file)}
+        uploading={editor.uploading > 0}
+        uploadError={editor.uploadError}
     />
 {/snippet}
 
