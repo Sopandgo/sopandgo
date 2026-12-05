@@ -135,7 +135,7 @@ Use **Send test** per channel to verify. A failure names only the scheme and hos
   | Event | Email goes to |
   | --- | --- |
   | `sop_rc` (release candidate ready) | everyone who can approve |
-  | `sop_published` | everyone who can read SOPs (mandatory) |
+  | `sop_published` | everyone who signs as a reader: admins, approvers, editors and viewers, not auditors (mandatory) |
   | `sop_rejected` | the version's author, with the reason |
   | `break_glass_used` (an admin was reset with `recover-admin`) | admins and the ops address (mandatory) |
   | `integrity_check_failed`, `audit_anchor_failed`, `audit_anchoring_changed`, `backup_s3_failed`, `backup_restored` | admins and the ops address |

@@ -2,6 +2,34 @@
 
 All notable releases of SOPandGO are documented here. The project follows semantic versioning for tagged releases from **1.0.0** onward.
 
+## 1.4.0
+
+Authors can write SOPs without knowing Markdown, and admins decide on one page who hears about each event. Uploaded files can no longer run as part of SOPandGO.
+
+- **Draft editor.** A toolbar, shortcuts and dialogs add headings, lists, checklists, links, images and tables. Pasted spreadsheet cells, formatted text and screenshots become Markdown, and images and PDFs dropped on the editor are uploaded. Wide screens can show the finished page beside the text. Problems that would stop publishing are listed by line while you type, and the editor does not send a version the server would refuse.
+- **New versions start from the published text**, or from the newest version's if nothing is published, so the Changes view shows only what was edited. A new SOP's first version offers an SOP outline, a Word import, or an empty document. **Replace with Word document…** imports into a draft that already has text, after asking. Word and pasted headings start one level down, so they never add a second title.
+- **Settings → Notifications.** One table decides which event goes to email, Slack, Gotify and the webhook. Each row says who its email reaches and how many people that is today. A preview lists every delivery and every skip with its reason, and shows the message in each language; **Send this to me only** tries it. A delivery log lists the last 90 days, with **Send again**. `sopandgo notify plan` prints the same plan from a shell.
+- **More email.** Approvers are told when a release candidate waits for review, with a link to its changes. Authors are told when their version is rejected, with the reason. Admins and an optional ops address get alerts: break-glass use, a failed integrity check, a failed S3 backup, audit anchoring failing or changing, and a restore. Readers still get the publish notice. Nobody is emailed about their own action, and each email is in the recipient's language.
+- **Users choose their emails** under Account settings. The publish notice and the break-glass alert cannot be switched off. Admin → Users shows what each person switched off.
+- **Queued delivery.** Approving, promoting and rejecting no longer wait for email or a slow channel. A worker sends each delivery and retries a failure after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours. Restoring a backup cancels deliveries still waiting from before it. Only the final outcome goes to the audit log, keyed by user ID, never by email address.
+- **Signed webhooks.** The webhook body gains a stable `id`, `schema_version`, `severity`, and the instance's origin and name; existing fields are unchanged. A new webhook gets a Standard Webhooks signing secret on its first save, shown once. After a rotation the old secret keeps signing for 24 hours. See [Outgoing webhook](docs/dev/api-reference.md#outgoing-webhook).
+- **Slack and Gotify.** Slack gets a formatted message with a button to the SOP. Gotify gets a priority by severity (critical 9, warning 7, info 5), and tapping the notification opens the SOP.
+- **Uploaded files (security).** Any file type can be attached to an SOP, and an uploaded HTML or SVG file could open on SOPandGO's address with the reader's session. Now only images and PDFs open in the browser, and everything else downloads. This covers files uploaded before the upgrade. Links in an SOP to an attached file, such as a PDF, now open it.
+- **Notification secrets (security).** A failed send names only the destination's scheme and host. The Slack webhook path, Gotify token, webhook bearer token and signing secret no longer reach the server log, the audit log or the test reply. Gotify receives its token in a header instead of the URL, and redirects to another host are refused.
+- **Private networks.** Gotify and the webhook refuse localhost and LAN addresses unless the channel allows them. Gotify allows them by default, since it usually runs on the LAN.
+- **Well-formed email.** Messages carry From, Date, Message-ID and UTF-8 encoding, so text in every language arrives intact and is less likely to be marked as spam. An SOP title can no longer add email headers, or mention `@channel` in Slack.
+- Settings → Error reporting shows its breadcrumbs. Email notifications sit with the other preferences in Account settings, and the audit log has its own section in the sidebar.
+- Frontend dependencies are updated, including SvelteKit 3.4.1, isomorphic-dompurify 4.9.0 and Paraglide 3.
+
+### Upgrading from 1.3.x
+
+- Migration 33 runs on startup. Export a backup, then `docker compose pull` and `docker compose up -d`. There are no new environment variables, and `docker-compose.yml` is unchanged.
+- **With an email transport on, more email goes out.** After the upgrade, email is on for every event, so approvers, authors and admins start receiving the emails above. Open Settings → Notifications and switch off what your lab does not want. Slack, Gotify and the webhook keep the events they had.
+- **Check the From address** under Settings → Email. It must be one valid address, such as `noreply@lab.example` or `Lab <noreply@lab.example>`. An older saved value that is not makes every send fail until you correct it and save.
+- **Webhooks set up before 1.4.0** stay unsigned and can still reach private network addresses, so they keep working. Their card says so. Create a signing secret and give it to the receiver, and switch private addresses off if the receiver is on the internet.
+- The integration settings endpoints ignore the `events` list they used to take. Routing is set with `PUT /api/admin/notifications`.
+- To go back to 1.3.1 after migration 33 has run, restore the backup. Do not point 1.3.1 at the migrated database.
+
 ## 1.3.1
 
 A second SOPandGO on the same server can start. Coolify no longer publishes host port 8087, which the first instance already holds.
