@@ -10,28 +10,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
-	"github.com/sopandgo/sopandgo/backend/internal/secrets"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
 )
 
 func testKey() []byte {
 	return []byte("01234567890123456789012345678901")
-}
-
-func TestParseEventsCSV(t *testing.T) {
-	events, err := ParseEventsCSV("sop_published, sop_rc,sop_published,bogus")
-	if err == nil {
-		t.Fatal("expected error for bogus event")
-	}
-	events, err = ParseEventsCSV("sop_published, sop_rc,sop_published")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(events) != 2 || events[0] != EventSOPPublished || events[1] != EventSOPRC {
-		t.Fatalf("got %#v", events)
-	}
 }
 
 func TestSettingsStore_SaveAndResolve(t *testing.T) {
@@ -45,7 +29,6 @@ func TestSettingsStore_SaveAndResolve(t *testing.T) {
 	if err := ss.SaveSlack(SaveSlackInput{
 		Enabled:    true,
 		WebhookURL: "https://hooks.slack.com/services/T/B/xxx",
-		Events:     []string{EventSOPPublished},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -53,15 +36,13 @@ func TestSettingsStore_SaveAndResolve(t *testing.T) {
 		Enabled: true,
 		URL:     "http://gotify.local",
 		Token:   "tok-1",
-		Events:  []string{EventSOPPublished, EventBackupS3Failed},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ss.SaveWebhook(SaveWebhookInput{
+	if _, err := ss.SaveWebhook(SaveWebhookInput{
 		Enabled:     true,
 		URL:         "https://example.com/hook",
 		BearerToken: "secret",
-		Events:      KnownEvents,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -80,9 +61,10 @@ func TestSettingsStore_SaveAndResolve(t *testing.T) {
 		t.Fatalf("webhook public: %#v", pub.Webhook)
 	}
 
-	slack, err := ss.resolveSlack()
-	if err != nil || slack == nil || !strings.Contains(slack.webhookURL, "hooks.slack.com") {
-		t.Fatalf("resolve slack: %v %#v", err, slack)
+	snd, enabled, err := ss.sender(ChannelSlack)
+	slack, _ := snd.(*SlackWebhook)
+	if err != nil || !enabled || slack == nil || !strings.Contains(slack.WebhookURL, "hooks.slack.com") {
+		t.Fatalf("slack sender: %v %#v", err, snd)
 	}
 }
 
@@ -108,30 +90,29 @@ func TestChannels_HTTP(t *testing.T) {
 
 	ev := Event{
 		Type:       EventSOPPublished,
-		Title:      "Published",
-		Message:    "Water Protocol v2",
 		URL:        "http://lab/sops/1",
 		SOPID:      "sop-1",
 		Version:    2,
 		OccurredAt: time.Now().UTC(),
 	}
+	m := Message{ID: "d-1", Event: ev, Text: Text{Title: "Published", Message: "Water Protocol v2"}, Locale: "en"}
 	ctx := context.Background()
 
-	if err := (&SlackWebhook{WebhookURL: srv.URL + "/slack", Client: srv.Client()}).Notify(ctx, ev); err != nil {
+	if err := (&SlackWebhook{WebhookURL: srv.URL + "/slack", Client: srv.Client()}).Send(ctx, m); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(slackBody, "Published") {
 		t.Fatalf("slack body: %s", slackBody)
 	}
 
-	if err := (&Gotify{BaseURL: srv.URL, Token: "t", Client: srv.Client()}).Notify(ctx, ev); err != nil {
+	if err := (&Gotify{BaseURL: srv.URL, Token: "t", Client: srv.Client()}).Send(ctx, m); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(gotifyBody, "Water Protocol") {
 		t.Fatalf("gotify body: %s", gotifyBody)
 	}
 
-	if err := (&GenericWebhook{URL: srv.URL + "/hook", Bearer: "abc", Client: srv.Client()}).Notify(ctx, ev); err != nil {
+	if err := (&GenericWebhook{URL: srv.URL + "/hook", Bearer: "abc", Client: srv.Client()}).Send(ctx, m); err != nil {
 		t.Fatal(err)
 	}
 	if gotAuth != "Bearer abc" {
@@ -156,66 +137,16 @@ func TestSlack_UserTextCannotMentionOrFormat(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	ev := Event{
-		Type:    EventSOPRejected,
-		Title:   "Rejected: <!channel> Water & Waste",
-		Message: "Reason: see <https://evil.example|here>",
+	m := Message{
+		Event: Event{Type: EventSOPRejected},
+		Text:  Text{Title: "Rejected: <!channel> Water & Waste", Message: "Reason: see <https://evil.example|here>"},
 	}
-	if err := (&SlackWebhook{WebhookURL: srv.URL, Client: srv.Client()}).Notify(context.Background(), ev); err != nil {
+	if err := (&SlackWebhook{WebhookURL: srv.URL, Client: srv.Client()}).Send(context.Background(), m); err != nil {
 		t.Fatal(err)
 	}
 	want := "Rejected: &lt;!channel&gt; Water &amp; Waste\nReason: see &lt;https://evil.example|here&gt;"
 	if got.Text != want {
 		t.Fatalf("slack text:\nwant %q\ngot  %q", want, got.Text)
-	}
-}
-
-func TestService_Dispatch_RespectsSubscription(t *testing.T) {
-	store, err := storage.OpenInMemory()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer store.DB.Close()
-
-	var hits int
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits++
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer srv.Close()
-
-	ss := NewSettingsStore(store.DB, testKey())
-	if err := ss.SaveSlack(SaveSlackInput{
-		Enabled:    true,
-		WebhookURL: "https://hooks.slack.com/services/T/B/xxx",
-		Events:     []string{EventSOPPublished},
-	}); err != nil {
-		t.Fatal(err)
-	}
-
-	// httptest is http; overwrite ciphertext for the local test server.
-	encURL, err := secrets.Seal(testKey(), []byte(srv.URL))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = store.DB.Exec(`UPDATE integration_settings SET slack_webhook_url_enc = ? WHERE id = 1`, encURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	auditLogger, err := audit.New(store.DB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	svc := NewService(ss, auditLogger)
-
-	svc.Dispatch(context.Background(), Event{Type: EventSOPRC, Title: "RC"})
-	if hits != 0 {
-		t.Fatalf("expected no send for unsubscribed event, hits=%d", hits)
-	}
-	svc.Dispatch(context.Background(), Event{Type: EventSOPPublished, Title: "Pub"})
-	if hits != 1 {
-		t.Fatalf("expected 1 send, hits=%d", hits)
 	}
 }
 
@@ -235,7 +166,8 @@ func TestSettingsStore_MalformedURLsAreInvalid(t *testing.T) {
 			return ss.SaveGotify(SaveGotifyInput{Enabled: true, URL: "gotify.local", Token: "tok"})
 		},
 		"webhook without host": func() error {
-			return ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: "https://"})
+			_, err := ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: "https://"})
+			return err
 		},
 	} {
 		err := save()

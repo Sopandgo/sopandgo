@@ -7,7 +7,12 @@ import type {
     AuditFilterOptionsResponse,
     PublicSmtpSettings,
     PublicIntegrationSettings,
-    IntegrationEvent,
+    NotificationMatrix,
+    NotificationChannel,
+    NotificationEvent,
+    NotificationPreview,
+    DeliveryRecord,
+    DeliveryFilter,
     AdminCreateUserResponse,
     AdminPasswordResetResponse,
     BackupStatus,
@@ -364,7 +369,6 @@ export const admin = (client: Client) => ({
     updateSlackIntegration: async (payload: {
         enabled: boolean;
         webhook_url: string;
-        events: IntegrationEvent[];
     }): Promise<void> => {
         const res = await client.fetch('/admin/settings/integrations/slack', {
             method: 'PUT',
@@ -382,7 +386,7 @@ export const admin = (client: Client) => ({
         enabled: boolean;
         url: string;
         token: string;
-        events: IntegrationEvent[];
+        allow_private_network?: boolean;
     }): Promise<void> => {
         const res = await client.fetch('/admin/settings/integrations/gotify', {
             method: 'PUT',
@@ -400,8 +404,8 @@ export const admin = (client: Client) => ({
         enabled: boolean;
         url: string;
         bearer_token: string;
-        events: IntegrationEvent[];
-    }): Promise<void> => {
+        allow_private_network?: boolean;
+    }): Promise<string | null> => {
         const res = await client.fetch('/admin/settings/integrations/webhook', {
             method: 'PUT',
             body: payload
@@ -412,6 +416,12 @@ export const admin = (client: Client) => ({
             throw new Error(t || 'WEBHOOK_SETTINGS_VALIDATION_FAILED');
         }
         if (!res.ok) throw new Error('WEBHOOK_SETTINGS_SAVE_FAILED');
+        // The first save of a webhook creates its signing secret and returns it once.
+        if (res.status === 200) {
+            const body = (await res.json()) as { signing_secret?: string };
+            return body.signing_secret || null;
+        }
+        return null;
     },
 
     sendIntegrationTest: async (channel: 'slack' | 'gotify' | 'webhook'): Promise<void> => {
@@ -425,6 +435,88 @@ export const admin = (client: Client) => ({
             throw new Error(t || 'INTEGRATION_TEST_SEND_FAILED');
         }
         if (!res.ok) throw new Error('INTEGRATION_TEST_FAILED');
+    },
+
+    /** Makes a new webhook signing secret and returns it; it is shown only this once. */
+    rotateWebhookSigningSecret: async (): Promise<string> => {
+        const res = await client.fetch('/admin/settings/integrations/webhook/signing-secret', {
+            method: 'POST',
+            body: {}
+        });
+        if (res.status === 412) throw new Error('SMTP_ENCRYPTION_KEY_MISSING');
+        if (!res.ok) throw new Error('WEBHOOK_SIGNING_ROTATE_FAILED');
+        const body = (await res.json()) as { secret: string };
+        return body.secret;
+    },
+
+    // --- Notifications (routing, preview, delivery log) ---
+
+    getNotifications: async (): Promise<NotificationMatrix> => {
+        const res = await client.fetch('/admin/notifications', { method: 'GET' });
+        if (!res.ok) throw new Error('NOTIFICATIONS_FETCH_FAILED');
+        return await res.json();
+    },
+
+    /** Throws the API's message on a 400, such as a malformed ops address. */
+    updateNotifications: async (payload: {
+        routes: Partial<Record<NotificationEvent, Partial<Record<NotificationChannel, boolean>>>>;
+        ops_email?: string;
+    }): Promise<void> => {
+        const res = await client.fetch('/admin/notifications', { method: 'PUT', body: payload });
+        if (res.status === 400) throw new Error((await res.text()).trim() || 'NOTIFICATIONS_INVALID');
+        if (!res.ok) throw new Error('NOTIFICATIONS_SAVE_FAILED');
+    },
+
+    /** Who an event would reach and what they would get. Sends nothing. */
+    previewNotification: async (payload: {
+        event: NotificationEvent;
+        version_id?: string;
+    }): Promise<NotificationPreview> => {
+        const res = await client.fetch('/admin/notifications/preview', { method: 'POST', body: payload });
+        if (res.status === 404) throw new Error('VERSION_NOT_FOUND');
+        if (res.status === 400) throw new Error('PREVIEW_INVALID');
+        if (!res.ok) throw new Error('PREVIEW_FAILED');
+        return await res.json();
+    },
+
+    /** Sends the previewed message to the signed-in admin on one channel. */
+    sendNotificationPreview: async (payload: {
+        event: NotificationEvent;
+        version_id?: string;
+        channel: NotificationChannel;
+    }): Promise<void> => {
+        const res = await client.fetch('/admin/notifications/preview/send', { method: 'POST', body: payload });
+        if (res.status === 412) throw new Error('CHANNEL_NOT_READY');
+        if (res.status === 400) throw new Error('PREVIEW_INVALID');
+        if (res.status === 502) throw new Error((await res.text()).trim() || 'PREVIEW_SEND_FAILED');
+        if (!res.ok) throw new Error('PREVIEW_SEND_FAILED');
+    },
+
+    listDeliveries: async (filter: DeliveryFilter = {}): Promise<{ deliveries: DeliveryRecord[]; total: number }> => {
+        const q = new URLSearchParams();
+        for (const [k, v] of Object.entries(filter)) {
+            if (v !== undefined && v !== '') q.set(k, String(v));
+        }
+        const res = await client.fetch(`/admin/notifications/deliveries?${q}`, { method: 'GET' });
+        if (!res.ok) throw new Error('DELIVERIES_FETCH_FAILED');
+        return await res.json();
+    },
+
+    resendDelivery: async (id: string): Promise<void> => {
+        const res = await client.fetch(`/admin/notifications/deliveries/${encodeURIComponent(id)}/resend`, {
+            method: 'POST',
+            body: {}
+        });
+        if (res.status === 409) throw new Error('NOT_RESENDABLE');
+        if (res.status === 404) throw new Error('DELIVERY_NOT_FOUND');
+        if (!res.ok) throw new Error('RESEND_FAILED');
+    },
+
+    /** Every user's switched-off emails, keyed by user ID. */
+    getNotificationOptOuts: async (): Promise<Record<string, NotificationEvent[]>> => {
+        const res = await client.fetch('/admin/notifications/opt-outs', { method: 'GET' });
+        if (!res.ok) throw new Error('OPT_OUTS_FETCH_FAILED');
+        return await res.json();
     },
 
     // --- Error reporting (Sentry / GlitchTip) ---

@@ -1,0 +1,15 @@
+{
+  "extras": {
+    "client::display": {
+      "contentType": "text/markdown"
+    },
+    "client::notification": {
+      "click": {
+        "url": "https://lab.example.org/sops/sop-1/v/latest"
+      }
+    }
+  },
+  "message": "バージョン 3 が公開されました。 Add the rinse step \\[60 °C\\]\n\n[SOP を開く](https://lab.example.org/sops/sop-1/v/latest)",
+  "priority": 5,
+  "title": "SOP 公開: Water \u003cProtocol\u003e \u0026 *rinse*"
+}

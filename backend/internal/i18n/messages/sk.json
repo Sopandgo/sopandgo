@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Ukotvenie auditu zlyhalo",
   "notify.anchoring_changed.title": "Nastavenia ukotvenia auditu sa zmenili",
   "notify.backup_restored.title": "Záloha obnovená: auditný protokol nahradený",
-  "notify.backup_restored.message": "Obnovenie zálohy nahradilo auditný protokol. Záznamy po {archive_tip} (až po {old_tip}) boli nahradené. Kontrola integrity uvádza ukotvenia spred obnovenia na kontrolu."
+  "notify.backup_restored.message": "Obnovenie zálohy nahradilo auditný protokol. Záznamy po {archive_tip} (až po {old_tip}) boli nahradené. Kontrola integrity uvádza ukotvenia spred obnovenia na kontrolu.",
+  "mail.rc.subject": "Pripravené na kontrolu: {title} (verzia {version})",
+  "mail.rc.body": "Dobrý deň, {name},\n\nverzia {version} dokumentu {title} je pripravená na vašu kontrolu.\n\nZobraziť zmeny:\n{url}\n",
+  "mail.rejected.subject": "Zamietnuté: {title} (verzia {version})",
+  "mail.rejected.body": "Dobrý deň, {name},\n\nvaša verzia {version} dokumentu {title} bola zamietnutá.\n\nDôvod:\n{reason}\n\nOtvoriť verziu:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} posiela toto upozornenie svojim správcom. Ktoré upozornenia sa posielajú e-mailom, volia správcovia v Nastavenia → Upozornenia.\n",
+  "notify.view_sop": "Zobraziť SOP",
+  "notify.context.version": "Verzia {version}",
+  "notify.context.actor": "Vykonal(a): {actor}",
+  "notify.preview.sample_reason": "Príklad dôvodu: v bezpečnostnej časti chýba jeden krok.",
+  "notify.preview.sample_detail": "Príklad: server nebol dostupný (spojenie odmietnuté)."
 }

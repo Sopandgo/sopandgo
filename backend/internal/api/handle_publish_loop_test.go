@@ -159,6 +159,12 @@ func TestAPI_PublishLoopSurfaces(t *testing.T) {
 		}
 
 		_, _ = publishVersion(t, "Notify SMTP SOP", "# Notify\n", "Notify readers")
+		if env.MockMailSender.SentCount != 0 {
+			t.Fatalf("approving must not wait for email: %d sent before delivery ran", env.MockMailSender.SentCount)
+		}
+		if _, err := env.Notify.DeliverDue(env.Ctx); err != nil {
+			t.Fatalf("DeliverDue: %v", err)
+		}
 		if env.MockMailSender.SentCount < 1 {
 			t.Fatalf("expected publish emails in smtp mode, got %d", env.MockMailSender.SentCount)
 		}
@@ -171,6 +177,7 @@ func TestAPI_PublishLoopSurfaces(t *testing.T) {
 			t.Fatalf("SetMailMode manual: %v", err)
 		}
 		_, versionID := publishVersion(t, "Notify Manual SOP", "# Manual\n", "No email in manual mode")
+		env.Notify.DeliverDue(env.Ctx)
 		if env.MockMailSender.SentCount != 0 {
 			t.Fatalf("manual_links should skip publish email, got %d sends", env.MockMailSender.SentCount)
 		}
@@ -181,6 +188,7 @@ func TestAPI_PublishLoopSurfaces(t *testing.T) {
 		}
 		env.MockMailSender.SetFail(true)
 		sopID, failVersionID := publishVersion(t, "Notify Fail SOP", "# Fail\n", "Delivery fails")
+		env.Notify.DeliverDue(env.Ctx)
 		env.MockMailSender.SetFail(false)
 
 		ver, err := env.SOPService.GetSOPVersionByID(failVersionID)

@@ -338,7 +338,6 @@ func (s *Server) handleApproveSOPVersion(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	s.notifyVersionPublished(versionID, actorID)
 	s.notifyLifecycle(notify.EventSOPPublished, versionID, actorID, "")
 
 	w.Header().Set("Content-Type", "application/json")

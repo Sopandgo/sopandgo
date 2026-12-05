@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Échec de l’ancrage de l’audit",
   "notify.anchoring_changed.title": "Paramètres d’ancrage de l’audit modifiés",
   "notify.backup_restored.title": "Sauvegarde restaurée : journal d’audit remplacé",
-  "notify.backup_restored.message": "Une restauration a remplacé le journal d’audit. Les entrées après {archive_tip} (jusqu’à {old_tip}) ont été remplacées. Le contrôle d’intégrité liste les ancrages antérieurs à la restauration pour vérification."
+  "notify.backup_restored.message": "Une restauration a remplacé le journal d’audit. Les entrées après {archive_tip} (jusqu’à {old_tip}) ont été remplacées. Le contrôle d’intégrité liste les ancrages antérieurs à la restauration pour vérification.",
+  "mail.rc.subject": "Prêt pour relecture : {title} (version {version})",
+  "mail.rc.body": "Bonjour {name},\n\nLa version {version} de {title} est prête pour votre relecture.\n\nConsulter les modifications :\n{url}\n",
+  "mail.rejected.subject": "Rejetée : {title} (version {version})",
+  "mail.rejected.body": "Bonjour {name},\n\nVotre version {version} de {title} a été rejetée.\n\nMotif :\n{reason}\n\nOuvrir la version :\n{url}\n",
+  "mail.alert.subject": "{app_name} : {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} envoie cette alerte à ses administrateurs. Les administrateurs choisissent les alertes envoyées par e-mail dans Paramètres → Notifications.\n",
+  "notify.view_sop": "Voir la SOP",
+  "notify.context.version": "Version {version}",
+  "notify.context.actor": "Par {actor}",
+  "notify.preview.sample_reason": "Exemple de motif : il manque une étape dans la section sécurité.",
+  "notify.preview.sample_detail": "Exemple : le serveur était injoignable (connexion refusée)."
 }

@@ -1,0 +1,45 @@
+{
+  "blocks": [
+    {
+      "text": {
+        "text": "SOP 公開: Water \u003cProtocol\u003e \u0026 *rinse*",
+        "type": "plain_text"
+      },
+      "type": "header"
+    },
+    {
+      "text": {
+        "text": "バージョン 3 が公開されました。 Add the rinse step [60 °C]",
+        "type": "mrkdwn"
+      },
+      "type": "section"
+    },
+    {
+      "elements": [
+        {
+          "text": "バージョン 3",
+          "type": "mrkdwn"
+        },
+        {
+          "text": "操作者: Ada Approver",
+          "type": "mrkdwn"
+        }
+      ],
+      "type": "context"
+    },
+    {
+      "elements": [
+        {
+          "text": {
+            "text": "SOP を開く",
+            "type": "plain_text"
+          },
+          "type": "button",
+          "url": "https://lab.example.org/sops/sop-1/v/latest"
+        }
+      ],
+      "type": "actions"
+    }
+  ],
+  "text": "SOP 公開: Water \u0026lt;Protocol\u0026gt; \u0026amp; *rinse*\nバージョン 3 が公開されました。 Add the rinse step [60 °C]\nhttps://lab.example.org/sops/sop-1/v/latest"
+}

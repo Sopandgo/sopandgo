@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Kotwiczenie audytu nie powiodło się",
   "notify.anchoring_changed.title": "Zmieniono ustawienia kotwiczenia audytu",
   "notify.backup_restored.title": "Przywrócono kopię: dziennik audytu zastąpiony",
-  "notify.backup_restored.message": "Przywrócenie kopii zastąpiło dziennik audytu. Wpisy po {archive_tip} (do {old_tip}) zostały zastąpione. Sprawdzenie integralności pokazuje kotwice sprzed przywrócenia do weryfikacji."
+  "notify.backup_restored.message": "Przywrócenie kopii zastąpiło dziennik audytu. Wpisy po {archive_tip} (do {old_tip}) zostały zastąpione. Sprawdzenie integralności pokazuje kotwice sprzed przywrócenia do weryfikacji.",
+  "mail.rc.subject": "Gotowa do przeglądu: {title} (wersja {version})",
+  "mail.rc.body": "Cześć {name},\n\nWersja {version} dokumentu {title} jest gotowa do Twojego przeglądu.\n\nZobacz zmiany:\n{url}\n",
+  "mail.rejected.subject": "Odrzucona: {title} (wersja {version})",
+  "mail.rejected.body": "Cześć {name},\n\nTwoja wersja {version} dokumentu {title} została odrzucona.\n\nPowód:\n{reason}\n\nOtwórz wersję:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} wysyła ten alert do administratorów. Administratorzy wybierają, które alerty są wysyłane e-mailem, w Ustawienia → Powiadomienia.\n",
+  "notify.view_sop": "Otwórz SOP",
+  "notify.context.version": "Wersja {version}",
+  "notify.context.actor": "Autor: {actor}",
+  "notify.preview.sample_reason": "Przykładowy powód: w sekcji bezpieczeństwa brakuje kroku.",
+  "notify.preview.sample_detail": "Przykład: nie udało się połączyć z serwerem (połączenie odrzucone)."
 }

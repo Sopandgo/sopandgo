@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Granskningsförankring misslyckades",
   "notify.anchoring_changed.title": "Inställningar för granskningsförankring ändrades",
   "notify.backup_restored.title": "Säkerhetskopia återställd: granskningsloggen ersatt",
-  "notify.backup_restored.message": "En återställning ersatte granskningsloggen. Rader efter {archive_tip} (till {old_tip}) ersattes. Integritetskontrollen listar förankringar från före återställningen för granskning."
+  "notify.backup_restored.message": "En återställning ersatte granskningsloggen. Rader efter {archive_tip} (till {old_tip}) ersattes. Integritetskontrollen listar förankringar från före återställningen för granskning.",
+  "mail.rc.subject": "Redo för granskning: {title} (version {version})",
+  "mail.rc.body": "Hej {name},\n\n{title} version {version} är redo för din granskning.\n\nGranska ändringarna:\n{url}\n",
+  "mail.rejected.subject": "Avvisad: {title} (version {version})",
+  "mail.rejected.body": "Hej {name},\n\nDin version {version} av {title} har avvisats.\n\nMotivering:\n{reason}\n\nÖppna versionen:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} skickar den här varningen till sina administratörer. Administratörer väljer vilka varningar som skickas via e-post under Inställningar → Aviseringar.\n",
+  "notify.view_sop": "Visa SOP",
+  "notify.context.version": "Version {version}",
+  "notify.context.actor": "Av {actor}",
+  "notify.preview.sample_reason": "Exempel på motivering: ett steg saknas i säkerhetsavsnittet.",
+  "notify.preview.sample_detail": "Exempel: servern gick inte att nå (anslutningen nekades)."
 }

@@ -1,6 +1,10 @@
 package storage
 
-import "database/sql"
+import (
+	"database/sql"
+	"errors"
+	"strings"
+)
 
 type migration struct {
 	version int
@@ -681,6 +685,102 @@ var migrations = []migration{
 				);
 			`)
 			return err
+		},
+	},
+	// Notifications (internal/notify): one routing table for every event and
+	// channel, an optional ops address, per-user email opt-outs, and a durable
+	// outbox drained by a worker. Routes start from each channel's saved event
+	// list; email starts on for every event. Webhook signing secrets and the
+	// private-network switches live on integration_settings. A webhook saved
+	// before this keeps reaching private addresses, as it did.
+	{
+		version: 33,
+		up: func(tx *sql.Tx) error {
+			if _, err := tx.Exec(`
+				CREATE TABLE notification_routes (
+					event TEXT NOT NULL,
+					channel TEXT NOT NULL,
+					enabled INTEGER NOT NULL,
+					PRIMARY KEY (event, channel)
+				);
+				CREATE TABLE notification_settings (
+					id INTEGER PRIMARY KEY CHECK (id = 1),
+					ops_email TEXT NOT NULL DEFAULT '',
+					updated_at TEXT NOT NULL
+				);
+				CREATE TABLE user_notification_prefs (
+					user_id TEXT NOT NULL,
+					event TEXT NOT NULL,
+					enabled INTEGER NOT NULL,
+					updated_at TEXT NOT NULL,
+					PRIMARY KEY (user_id, event),
+					FOREIGN KEY (user_id) REFERENCES users(id)
+				);
+				CREATE TABLE notification_outbox (
+					id TEXT PRIMARY KEY,
+					event_id TEXT NOT NULL,
+					event_type TEXT NOT NULL,
+					channel TEXT NOT NULL,
+					recipient_kind TEXT NOT NULL,
+					recipient TEXT NOT NULL,
+					locale TEXT NOT NULL,
+					payload TEXT NOT NULL,
+					status TEXT NOT NULL,
+					attempts INTEGER NOT NULL DEFAULT 0,
+					next_attempt_at TEXT NOT NULL,
+					last_error TEXT NOT NULL DEFAULT '',
+					last_attempt_at TEXT NOT NULL DEFAULT '',
+					sop_id TEXT NOT NULL DEFAULT '',
+					version_id TEXT NOT NULL DEFAULT '',
+					created_at TEXT NOT NULL,
+					delivered_at TEXT NOT NULL DEFAULT ''
+				);
+				CREATE INDEX idx_notification_outbox_due ON notification_outbox(status, next_attempt_at);
+				CREATE INDEX idx_notification_outbox_created ON notification_outbox(created_at);
+				ALTER TABLE integration_settings ADD COLUMN gotify_allow_private INTEGER NOT NULL DEFAULT 1;
+				ALTER TABLE integration_settings ADD COLUMN webhook_allow_private INTEGER NOT NULL DEFAULT 0;
+				ALTER TABLE integration_settings ADD COLUMN webhook_signing_secret_enc BLOB;
+				ALTER TABLE integration_settings ADD COLUMN webhook_signing_prev_enc BLOB;
+				ALTER TABLE integration_settings ADD COLUMN webhook_signing_prev_until TEXT NOT NULL DEFAULT '';
+				UPDATE integration_settings SET webhook_allow_private = 1 WHERE webhook_url != '';
+			`); err != nil {
+				return err
+			}
+
+			events := []string{
+				"sop_published", "sop_rc", "sop_rejected", "backup_s3_failed",
+				"integrity_check_failed", "break_glass_used", "audit_anchor_failed",
+				"audit_anchoring_changed", "backup_restored",
+			}
+			lifecycle := "sop_published,sop_rc,sop_rejected"
+			all := strings.Join(events, ",")
+			saved := map[string]string{"slack": lifecycle, "gotify": all, "webhook": all}
+			var slackCSV, gotifyCSV, webhookCSV string
+			err := tx.QueryRow(`SELECT slack_events, gotify_events, webhook_events FROM integration_settings WHERE id = 1`).
+				Scan(&slackCSV, &gotifyCSV, &webhookCSV)
+			switch {
+			case err == nil:
+				saved = map[string]string{"slack": slackCSV, "gotify": gotifyCSV, "webhook": webhookCSV}
+			case !errors.Is(err, sql.ErrNoRows):
+				return err
+			}
+			for _, ev := range events {
+				if _, err := tx.Exec(`INSERT INTO notification_routes (event, channel, enabled) VALUES (?, 'email', 1)`, ev); err != nil {
+					return err
+				}
+				for channel, csv := range saved {
+					enabled := 0
+					for _, s := range strings.Split(csv, ",") {
+						if strings.TrimSpace(s) == ev {
+							enabled = 1
+						}
+					}
+					if _, err := tx.Exec(`INSERT INTO notification_routes (event, channel, enabled) VALUES (?, ?, ?)`, ev, channel, enabled); err != nil {
+						return err
+					}
+				}
+			}
+			return nil
 		},
 	},
 }

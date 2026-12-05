@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Falló el anclaje de la auditoría",
   "notify.anchoring_changed.title": "Se cambió la configuración del anclaje de la auditoría",
   "notify.backup_restored.title": "Copia restaurada: registro de auditoría reemplazado",
-  "notify.backup_restored.message": "Una restauración reemplazó el registro de auditoría. Las entradas posteriores a {archive_tip} (hasta {old_tip}) se reemplazaron. La comprobación de integridad muestra los anclajes anteriores a la restauración para su revisión."
+  "notify.backup_restored.message": "Una restauración reemplazó el registro de auditoría. Las entradas posteriores a {archive_tip} (hasta {old_tip}) se reemplazaron. La comprobación de integridad muestra los anclajes anteriores a la restauración para su revisión.",
+  "mail.rc.subject": "Lista para revisión: {title} (versión {version})",
+  "mail.rc.body": "Hola {name}:\n\nLa versión {version} de {title} está lista para tu revisión.\n\nRevisar los cambios:\n{url}\n",
+  "mail.rejected.subject": "Rechazada: {title} (versión {version})",
+  "mail.rejected.body": "Hola {name}:\n\nTu versión {version} de {title} fue rechazada.\n\nMotivo:\n{reason}\n\nAbrir la versión:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} envía esta alerta a sus administradores. Los administradores eligen qué alertas se envían por correo en Configuración → Notificaciones.\n",
+  "notify.view_sop": "Ver SOP",
+  "notify.context.version": "Versión {version}",
+  "notify.context.actor": "Por {actor}",
+  "notify.preview.sample_reason": "Motivo de ejemplo: falta un paso en la sección de seguridad.",
+  "notify.preview.sample_detail": "Ejemplo: no se pudo contactar con el servidor (conexión rechazada)."
 }

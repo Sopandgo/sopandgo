@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Auditverankering mislukt",
   "notify.anchoring_changed.title": "Instellingen voor auditverankering gewijzigd",
   "notify.backup_restored.title": "Back-up hersteld: auditlogboek vervangen",
-  "notify.backup_restored.message": "Een herstel heeft het auditlogboek vervangen. Regels na {archive_tip} (tot {old_tip}) zijn vervangen. De integriteitscontrole toont verankeringen van vóór het herstel ter beoordeling."
+  "notify.backup_restored.message": "Een herstel heeft het auditlogboek vervangen. Regels na {archive_tip} (tot {old_tip}) zijn vervangen. De integriteitscontrole toont verankeringen van vóór het herstel ter beoordeling.",
+  "mail.rc.subject": "Klaar voor beoordeling: {title} (versie {version})",
+  "mail.rc.body": "Hallo {name},\n\n{title} versie {version} is klaar voor je beoordeling.\n\nBekijk de wijzigingen:\n{url}\n",
+  "mail.rejected.subject": "Afgewezen: {title} (versie {version})",
+  "mail.rejected.body": "Hallo {name},\n\nJe versie {version} van {title} is afgewezen.\n\nReden:\n{reason}\n\nOpen de versie:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} stuurt deze melding naar de beheerders. Beheerders kiezen onder Instellingen → Meldingen welke meldingen per e-mail gaan.\n",
+  "notify.view_sop": "SOP bekijken",
+  "notify.context.version": "Versie {version}",
+  "notify.context.actor": "Door {actor}",
+  "notify.preview.sample_reason": "Voorbeeldreden: in de veiligheidssectie ontbreekt een stap.",
+  "notify.preview.sample_detail": "Voorbeeld: de server was niet bereikbaar (verbinding geweigerd)."
 }

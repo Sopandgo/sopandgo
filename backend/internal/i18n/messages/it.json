@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Ancoraggio dell’audit non riuscito",
   "notify.anchoring_changed.title": "Impostazioni di ancoraggio dell’audit modificate",
   "notify.backup_restored.title": "Backup ripristinato: registro di audit sostituito",
-  "notify.backup_restored.message": "Un ripristino ha sostituito il registro di audit. Le voci dopo {archive_tip} (fino a {old_tip}) sono state sostituite. Il controllo di integrità elenca gli ancoraggi precedenti al ripristino da verificare."
+  "notify.backup_restored.message": "Un ripristino ha sostituito il registro di audit. Le voci dopo {archive_tip} (fino a {old_tip}) sono state sostituite. Il controllo di integrità elenca gli ancoraggi precedenti al ripristino da verificare.",
+  "mail.rc.subject": "Pronta per la revisione: {title} (versione {version})",
+  "mail.rc.body": "Ciao {name},\n\nLa versione {version} di {title} è pronta per la tua revisione.\n\nRivedi le modifiche:\n{url}\n",
+  "mail.rejected.subject": "Rifiutata: {title} (versione {version})",
+  "mail.rejected.body": "Ciao {name},\n\nLa tua versione {version} di {title} è stata rifiutata.\n\nMotivo:\n{reason}\n\nApri la versione:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} invia questo avviso ai suoi amministratori. Gli amministratori scelgono quali avvisi inviare via e-mail in Impostazioni → Notifiche.\n",
+  "notify.view_sop": "Apri SOP",
+  "notify.context.version": "Versione {version}",
+  "notify.context.actor": "Da {actor}",
+  "notify.preview.sample_reason": "Motivo di esempio: nella sezione sicurezza manca un passaggio.",
+  "notify.preview.sample_detail": "Esempio: impossibile raggiungere il server (connessione rifiutata)."
 }

@@ -1,23 +1,11 @@
 import { fail } from '@sveltejs/kit';
 import * as m from '#lib/paraglide/messages.js';
+import { isSlackHost } from '#lib/notifications.js';
 import type { Actions, PageServerLoad } from './$types';
-import type { IntegrationEvent } from '#lib/sdk/types.js';
-
-const ALL_EVENTS: IntegrationEvent[] = [
-    'sop_published',
-    'sop_rc',
-    'sop_rejected',
-    'backup_s3_failed',
-    'integrity_check_failed',
-    'break_glass_used',
-    'audit_anchor_failed',
-    'audit_anchoring_changed',
-    'backup_restored'
-];
-
-function parseEvents(fd: FormData): IntegrationEvent[] {
-    const selected = fd.getAll('events').map((v) => String(v));
-    return ALL_EVENTS.filter((e) => selected.includes(e));
+/** The channel's own answer when a test reached it and failed, already free of secrets. */
+function sendFailure(msg: string): string {
+    const prefix = 'failed to send test notification: ';
+    return msg.startsWith(prefix) ? msg.slice(prefix.length) : '';
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -35,10 +23,11 @@ export const actions: Actions = {
         const fd = await request.formData();
         const enabled = fd.get('enabled') === 'on';
         const webhook_url = String(fd.get('webhook_url') ?? '').trim();
-        const events = parseEvents(fd);
         try {
-            await locals.api.admin.updateSlackIntegration({ enabled, webhook_url, events });
-            return { saveSlack: { ok: true } };
+            await locals.api.admin.updateSlackIntegration({ enabled, webhook_url });
+            // Saved either way: Mattermost and Rocket.Chat take Slack messages on their own hosts.
+            const warning = webhook_url && !isSlackHost(webhook_url) ? m.settings_slack_host_warning() : undefined;
+            return { saveSlack: { ok: true, warning } };
         } catch (err: unknown) {
             const code = err instanceof Error ? err.message : '';
             if (code === 'SMTP_ENCRYPTION_KEY_MISSING') {
@@ -60,9 +49,9 @@ export const actions: Actions = {
         const enabled = fd.get('enabled') === 'on';
         const url = String(fd.get('url') ?? '').trim();
         const token = String(fd.get('token') ?? '');
-        const events = parseEvents(fd);
+        const allow_private_network = fd.get('allow_private_network') === 'on';
         try {
-            await locals.api.admin.updateGotifyIntegration({ enabled, url, token, events });
+            await locals.api.admin.updateGotifyIntegration({ enabled, url, token, allow_private_network });
             return { saveGotify: { ok: true } };
         } catch (err: unknown) {
             const code = err instanceof Error ? err.message : '';
@@ -85,10 +74,15 @@ export const actions: Actions = {
         const enabled = fd.get('enabled') === 'on';
         const url = String(fd.get('url') ?? '').trim();
         const bearer_token = String(fd.get('bearer_token') ?? '');
-        const events = parseEvents(fd);
+        const allow_private_network = fd.get('allow_private_network') === 'on';
         try {
-            await locals.api.admin.updateWebhookIntegration({ enabled, url, bearer_token, events });
-            return { saveWebhook: { ok: true } };
+            const signingSecret = await locals.api.admin.updateWebhookIntegration({
+                enabled,
+                url,
+                bearer_token,
+                allow_private_network
+            });
+            return { saveWebhook: { ok: true, signingSecret } };
         } catch (err: unknown) {
             const code = err instanceof Error ? err.message : '';
             if (code === 'SMTP_ENCRYPTION_KEY_MISSING') {
@@ -105,8 +99,9 @@ export const actions: Actions = {
         }
     },
 
-    // The header toggle: flips only `enabled`. Plain URLs and events are sent back
-    // as stored (the backend overwrites them); blank secrets keep the stored ones.
+    // The header toggle: flips only `enabled`. Plain URLs are sent back as stored
+    // (the backend overwrites them); blank secrets and an omitted private-network
+    // choice keep the stored ones.
     setEnabled: async ({ locals, request }) => {
         const fd = await request.formData();
         const channel = String(fd.get('channel') ?? '');
@@ -116,13 +111,13 @@ export const actions: Actions = {
         }
         try {
             const current = await locals.api.admin.getIntegrationSettings();
-            const { events, url = '' } = current[channel];
+            const { url = '' } = current[channel];
             if (channel === 'slack') {
-                await locals.api.admin.updateSlackIntegration({ enabled, webhook_url: '', events });
+                await locals.api.admin.updateSlackIntegration({ enabled, webhook_url: '' });
             } else if (channel === 'gotify') {
-                await locals.api.admin.updateGotifyIntegration({ enabled, url, token: '', events });
+                await locals.api.admin.updateGotifyIntegration({ enabled, url, token: '' });
             } else {
-                await locals.api.admin.updateWebhookIntegration({ enabled, url, bearer_token: '', events });
+                await locals.api.admin.updateWebhookIntegration({ enabled, url, bearer_token: '' });
             }
             return { setEnabled: { channel, ok: true } };
         } catch (err: unknown) {
@@ -141,7 +136,8 @@ export const actions: Actions = {
                 return fail(400, { testSlack: { error: m.error_slack_test_first() } });
             }
             console.error('Slack test failed:', err);
-            return fail(500, { testSlack: { error: m.error_slack_test() } });
+            const detail = sendFailure(msg);
+            return fail(500, { testSlack: { error: detail ? m.integration_test_failed({ error: detail }) : m.error_slack_test() } });
         }
     },
 
@@ -155,7 +151,8 @@ export const actions: Actions = {
                 return fail(400, { testGotify: { error: m.error_gotify_test_first() } });
             }
             console.error('Gotify test failed:', err);
-            return fail(500, { testGotify: { error: m.error_gotify_test() } });
+            const detail = sendFailure(msg);
+            return fail(500, { testGotify: { error: detail ? m.integration_test_failed({ error: detail }) : m.error_gotify_test() } });
         }
     },
 
@@ -169,7 +166,24 @@ export const actions: Actions = {
                 return fail(400, { testWebhook: { error: m.error_webhook_test_first() } });
             }
             console.error('Webhook test failed:', err);
-            return fail(500, { testWebhook: { error: m.error_webhook_test() } });
+            const detail = sendFailure(msg);
+            return fail(500, { testWebhook: { error: detail ? m.integration_test_failed({ error: detail }) : m.error_webhook_test() } });
+        }
+    },
+
+    // Makes a new signing secret. The previous one keeps signing beside it for
+    // 24 hours, so receivers can switch over. The secret is shown only now.
+    rotateSigning: async ({ locals }) => {
+        try {
+            const secret = await locals.api.admin.rotateWebhookSigningSecret();
+            return { rotateSigning: { ok: true, secret } };
+        } catch (err: unknown) {
+            const code = err instanceof Error ? err.message : '';
+            if (code === 'SMTP_ENCRYPTION_KEY_MISSING') {
+                return fail(400, { rotateSigning: { error: m.error_webhook_key() } });
+            }
+            console.error('Webhook signing secret rotation failed:', err);
+            return fail(500, { rotateSigning: { error: m.settings_webhook_signing_failed() } });
         }
     }
 };

@@ -195,12 +195,16 @@ func TestNotify_PublishNoticeAuditIsKeyedByUserNotAddress(t *testing.T) {
 		t.Fatalf("approve: %d %s", rec.Code, rec.Body.String())
 	}
 
-	rec = admin.do(http.MethodGet, "/api/admin/audit-logs?type=email_sent&limit=100", nil)
+	if _, err := env.Notify.DeliverDue(env.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	rec = admin.do(http.MethodGet, "/api/admin/audit-logs?type=notification_sent&limit=100", nil)
+	if strings.Contains(rec.Body.String(), "reader@pn.local") {
+		t.Errorf("the audit log holds the reader's address: %s", rec.Body.String())
+	}
 	var out struct {
 		Events []struct {
-			EntityID   string `json:"entity_id"`
-			EntityType string `json:"entity_type"`
-			Payload    string `json:"payload"`
+			Payload string `json:"payload"`
 		} `json:"events"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
@@ -208,16 +212,14 @@ func TestNotify_PublishNoticeAuditIsKeyedByUserNotAddress(t *testing.T) {
 	}
 	var found bool
 	for _, ev := range out.Events {
-		if !strings.Contains(ev.Payload, "sop_published_v1") || !strings.Contains(ev.Payload, "reader@pn.local") {
-			continue
-		}
-		found = true
-		if ev.EntityID != readerID || ev.EntityType != "user" {
-			t.Errorf("publish notice audit keyed by %s %q, want user %q", ev.EntityType, ev.EntityID, readerID)
+		var p map[string]any
+		json.Unmarshal([]byte(ev.Payload), &p)
+		if p["channel"] == "email" && p["event"] == "sop_published" && p["recipient"] == readerID {
+			found = true
 		}
 	}
 	if !found {
-		t.Fatalf("no publish notice audit entry for the reader: %s", rec.Body.String())
+		t.Fatalf("no publish notice audit entry keyed by the reader's user ID: %s", rec.Body.String())
 	}
 }
 
@@ -273,8 +275,8 @@ func TestNotify_EchoedSecretsAreRedactedInEveryEncoding(t *testing.T) {
 	env := testenv.New(t)
 	admin := newAdminClient(t, env)
 	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
-		"enabled": true, "url": echo.URL + "/hooks/" + pathSecret + "?k=" + pathSecret,
-	}); rec.Code != http.StatusNoContent {
+		"enabled": true, "url": echo.URL + "/hooks/" + pathSecret + "?k=" + pathSecret, "allow_private_network": true,
+	}); rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
 		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)
@@ -299,8 +301,8 @@ func TestNotify_ShortSecretIsRedactedOnlyAsAWholeWord(t *testing.T) {
 	env := testenv.New(t)
 	admin := newAdminClient(t, env)
 	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
-		"enabled": true, "url": echo.URL, "bearer_token": "ab",
-	}); rec.Code != http.StatusNoContent {
+		"enabled": true, "url": echo.URL, "bearer_token": "ab", "allow_private_network": true,
+	}); rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
 		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)

@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Audit anchoring failed",
   "notify.anchoring_changed.title": "Audit anchoring settings changed",
   "notify.backup_restored.title": "Backup restored: audit log replaced",
-  "notify.backup_restored.message": "A backup restore replaced the audit log. Rows after {archive_tip} (up to {old_tip}) were replaced. The integrity scan lists anchors taken before the restore for review."
+  "notify.backup_restored.message": "A backup restore replaced the audit log. Rows after {archive_tip} (up to {old_tip}) were replaced. The integrity scan lists anchors taken before the restore for review.",
+  "mail.rc.subject": "Ready for review: {title} (version {version})",
+  "mail.rc.body": "Hi {name},\n\n{title} version {version} is ready for your review.\n\nReview the changes:\n{url}\n",
+  "mail.rejected.subject": "Rejected: {title} (version {version})",
+  "mail.rejected.body": "Hi {name},\n\nYour version {version} of {title} was rejected.\n\nReason:\n{reason}\n\nOpen the version:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} sends this alert to its administrators. Admins choose which alerts are emailed under Settings → Notifications.\n",
+  "notify.view_sop": "View SOP",
+  "notify.context.version": "Version {version}",
+  "notify.context.actor": "By {actor}",
+  "notify.preview.sample_reason": "Example reason: the safety section is missing a step.",
+  "notify.preview.sample_detail": "Example: the server could not be reached (connection refused)."
 }

@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "監査アンカリングに失敗しました",
   "notify.anchoring_changed.title": "監査アンカリングの設定が変更されました",
   "notify.backup_restored.title": "バックアップを復元しました：監査ログが置き換えられました",
-  "notify.backup_restored.message": "バックアップの復元により監査ログが置き換えられました。{archive_tip} より後（{old_tip} まで）の行が置き換えられています。整合性チェックでは、復元前に取得されたアンカーが確認用に表示されます。"
+  "notify.backup_restored.message": "バックアップの復元により監査ログが置き換えられました。{archive_tip} より後（{old_tip} まで）の行が置き換えられています。整合性チェックでは、復元前に取得されたアンカーが確認用に表示されます。",
+  "mail.rc.subject": "レビュー待ち: {title}（バージョン {version}）",
+  "mail.rc.body": "{name} さん\n\n{title} のバージョン {version} がレビュー可能になりました。\n\n変更内容を確認:\n{url}\n",
+  "mail.rejected.subject": "却下: {title}（バージョン {version}）",
+  "mail.rejected.body": "{name} さん\n\nあなたが作成した {title} のバージョン {version} は却下されました。\n\n理由:\n{reason}\n\nバージョンを開く:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\nこのアラートは {app_name} から管理者に送信されています。メールで送るアラートは管理者が 設定 → 通知 で選択できます。\n",
+  "notify.view_sop": "SOP を開く",
+  "notify.context.version": "バージョン {version}",
+  "notify.context.actor": "操作者: {actor}",
+  "notify.preview.sample_reason": "理由の例: 安全セクションに手順が 1 つ欠けています。",
+  "notify.preview.sample_detail": "例: サーバーに接続できませんでした（接続拒否）。"
 }

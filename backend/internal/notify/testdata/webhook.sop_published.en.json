@@ -1,0 +1,20 @@
+{
+  "id": "delivery-1",
+  "schema_version": 1,
+  "event": "sop_published",
+  "severity": "info",
+  "occurred_at": "2026-12-05T14:03:11Z",
+  "instance": {
+    "origin": "https://lab.example.org",
+    "name": "Example Lab"
+  },
+  "title": "SOP published: Water \u003cProtocol\u003e \u0026 *rinse*",
+  "message": "Version 3 is now published. Add the rinse step [60 °C]",
+  "url": "https://lab.example.org/sops/sop-1/v/latest",
+  "sop_id": "sop-1",
+  "sop_title": "Water \u003cProtocol\u003e \u0026 *rinse*",
+  "version_id": "ver-3",
+  "version": 3,
+  "actor_id": "user-7",
+  "actor": "Ada Approver"
+}
