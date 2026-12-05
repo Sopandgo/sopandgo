@@ -71,6 +71,8 @@ export function breadcrumbsFor(routeId: string | null, data: CrumbData): Crumb[]
 			return [settings, { label: m.nav_backup() }];
 		case '/admin/settings/anchoring':
 			return [settings, { label: m.settings_anchoring() }];
+		case '/admin/settings/error-reporting':
+			return [settings, { label: m.settings_error_reporting() }];
 		default:
 			return [];
 	}

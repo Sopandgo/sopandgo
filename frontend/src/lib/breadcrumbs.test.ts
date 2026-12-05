@@ -53,6 +53,14 @@ describe('breadcrumbsFor', () => {
 		]);
 	});
 
+	it('has a trail for every admin settings page', () => {
+		const routes = Object.keys(import.meta.glob('../routes/admin/settings/**/+page.svelte')).map((file) =>
+			file.replace('../routes', '').replace('/+page.svelte', '')
+		);
+		expect(routes).toContain('/admin/settings/error-reporting');
+		expect(routes.filter((route) => breadcrumbsFor(route, {}).length === 0)).toEqual([]);
+	});
+
 	it('returns no trail for unknown routes', () => {
 		expect(breadcrumbsFor('/(guest)/login', {})).toEqual([]);
 		expect(breadcrumbsFor(null, {})).toEqual([]);

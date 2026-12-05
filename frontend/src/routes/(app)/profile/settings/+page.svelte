@@ -296,16 +296,6 @@
                     </form>
                 </div>
             </Card>
-        </div>
-
-        <div class="flex flex-col gap-6 {mustChange || mustEnroll ? 'order-1 lg:order-2' : ''}">
-            {#if !mustChange && data.demo}
-                <DemoLocked block><TwoFactorSettings status={data.twoFactor} {form} /></DemoLocked>
-            {:else if !mustChange}
-                <TwoFactorSettings status={data.twoFactor} {form} />
-            {/if}
-
-            {@render passwordCard()}
 
             {#if !mustChange && !mustEnroll && emailPreferences}
                 <Card>
@@ -368,6 +358,16 @@
                     </div>
                 </Card>
             {/if}
+        </div>
+
+        <div class="flex flex-col gap-6 {mustChange || mustEnroll ? 'order-1 lg:order-2' : ''}">
+            {#if !mustChange && data.demo}
+                <DemoLocked block><TwoFactorSettings status={data.twoFactor} {form} /></DemoLocked>
+            {:else if !mustChange}
+                <TwoFactorSettings status={data.twoFactor} {form} />
+            {/if}
+
+            {@render passwordCard()}
 
             {#if !mustChange && !mustEnroll}
                 <Card>

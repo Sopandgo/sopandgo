@@ -59,11 +59,19 @@
     <ul class="menu w-full">
         {@render item('dashboard', m.page_dashboard(), dashboardCurrent, HouseIcon)}
         {@render item('sops', m.page_sops(), sopsCurrent, NotebookIcon)}
-        {#if canReadAuditLog}
-            {@render item('audit-logs', m.nav_audit_logs(), sectionCurrent('/audit-logs'), LogsIcon)}
-        {/if}
     </ul>
     <div class="mt-auto w-full">
+        {#if canReadAuditLog}
+            <ul class="menu w-full">
+                {@render rule(m.nav_audit())}
+                {@render item(
+                    'audit-logs',
+                    m.nav_audit_logs(),
+                    sectionCurrent('/audit-logs'),
+                    LogsIcon
+                )}
+            </ul>
+        {/if}
         {#if user.role === 'admin'}
             <ul class="menu w-full">
                 {@render rule(m.page_admin())}
