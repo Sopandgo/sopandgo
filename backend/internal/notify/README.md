@@ -34,7 +34,7 @@ DeliverDue()                        worker, every minute and on RunSoon
 | `backup_s3_failed` | operations | critical | admins and the ops address |
 | `backup_restored` | operations | warning | admins and the ops address |
 
-The person who caused an event is never emailed about it. Deactivated users and users without an address are skipped. A user may switch off any email except a mandatory one (`prefs.go`).
+The person who caused an event is never emailed about it. Deactivated users and users without an address are skipped. A user may switch off any email except a mandatory one (`prefs.go`); `MandatoryReason` says why (`version_in_force`, `security_alert`).
 
 ## Routing
 
@@ -59,7 +59,7 @@ Messages to Slack, Gotify and the webhook use the organization language (`app_se
 
 ### Webhook signing
 
-With a signing secret (`whsec_` + base64, made by `RotateWebhookSigningSecret`), each request carries [Standard Webhooks](https://www.standardwebhooks.com/) headers:
+A webhook's first save creates its signing secret (`whsec_` + base64) and returns it once; `RotateWebhookSigningSecret` makes a new one. A webhook saved before signing existed stays unsigned until an admin creates a secret, because nobody has seen one to give the receiver. With a secret, each request carries [Standard Webhooks](https://www.standardwebhooks.com/) headers:
 
 - `webhook-id`: the delivery ID, the same on every retry, so a receiver can drop duplicates
 - `webhook-timestamp`: Unix seconds
@@ -82,5 +82,7 @@ Every channel sends through `postJSON` (`post.go`). Its errors name the destinat
 3. **`Service.DeliverDue` / `Start`**: the outbox worker.
 4. **`Service.SendPreview` / `SendTest`**: send one message to the signed-in admin on one channel, with the stored settings, even if the channel is switched off.
 5. **`Service.Silence`**: demo mode. Every channel is skipped with `demo_mode` and `SendTest` returns `ErrSilenced`, whatever the stored settings say.
+
+What each channel receives is pinned by golden files in `testdata/` (the webhook envelope, and Slack, Gotify and email in English, German and Japanese). After a deliberate change, run `go test ./internal/notify -run TestGolden -update` and review the diff.
 
 Wiring to users and mail lives in `backend/internal/api/notify_wiring.go`. Admin handlers: `/api/admin/notifications*` and `/api/admin/settings/integrations/*` (see `backend/internal/api/api.go`). Operator docs: `docs/ops/deployment.md`. Navigating the HTTP surface: `docs/dev/api-reference.md`.

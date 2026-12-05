@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Sekret podpisu",
   "settings_webhook_signing_create": "Utwórz sekret podpisu",
   "settings_webhook_signing_failed": "Nie udało się utworzyć sekretu podpisu. Spróbuj ponownie.",
-  "settings_webhook_signing_off": "Nieustawiony. Żądania nie są podpisywane.",
+  "settings_webhook_signing_off": "Sekret podpisu powstaje przy pierwszym zapisaniu webhooka.",
   "settings_webhook_signing_on": "Ustawiony. Każde żądanie jest podpisywane. Po wymianie stary sekret podpisuje obok nowego przez 24 godziny.",
   "settings_webhook_signing_rotate": "Wymień sekret podpisu",
   "settings_webhook_signing_shown_once": "Skopiuj teraz ten sekret do odbiorcy. Nie zostanie pokazany ponownie.",
-  "users_email_opt_outs": "Wyłączone e-maile: {events}"
+  "users_email_opt_outs": "Wyłączone e-maile: {events}",
+  "settings_slack_host_warning": "Zapisano. Ten URL nie jest na hooks.slack.com. Dla Mattermost lub Rocket.Chat to w porządku; w przypadku Slacka sprawdź, czy wklejono URL webhooka przychodzącego.",
+  "settings_webhook_unsigned": "Żądania nie są podpisywane. Ten webhook skonfigurowano, zanim pojawiły się podpisy. Utwórz sekret podpisu i dodaj go u odbiorcy, aby mógł sprawdzać, że żądania pochodzą z tej instancji.",
+  "settings_webhook_private_note": "Żądania mogą trafiać do usług w sieci tego serwera. Wyłącz to, jeśli odbiorca jest w internecie.",
+  "email_preferences_mandatory_published": "Wymagane: każdy, kto czyta SOP, musi wiedzieć, kiedy obowiązuje nowa wersja.",
+  "email_preferences_mandatory_security": "Wymagane: to alert bezpieczeństwa."
 }

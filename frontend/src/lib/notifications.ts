@@ -1,6 +1,7 @@
 import * as m from '#lib/paraglide/messages.js';
 import type {
     DeliveryStatus,
+    MandatoryReason,
     NotificationAudience,
     NotificationChannel,
     NotificationEvent,
@@ -176,5 +177,67 @@ export function reasonLabel(reason: string): string {
             return m.notifications_reason_backup_restored();
         default:
             return reason;
+    }
+}
+
+/** Why a user can't switch an email off. */
+export function mandatoryReasonLabel(reason: MandatoryReason | undefined): string {
+    switch (reason) {
+        case 'version_in_force':
+            return m.email_preferences_mandatory_published();
+        case 'security_alert':
+            return m.email_preferences_mandatory_security();
+        default:
+            return m.email_preferences_mandatory();
+    }
+}
+
+export type Routes = Partial<Record<NotificationEvent, Partial<Record<NotificationChannel, boolean>>>>;
+
+/** The name of the routing table's checkbox for one event and channel. */
+export function routeField(event: NotificationEvent, channel: NotificationChannel): string {
+    return `route:${event}:${channel}`;
+}
+
+/**
+ * Reads the routing table form into the full table. An unticked box is not
+ * sent by the browser, so every cell is set, and a missing one means off.
+ */
+export function routesFromForm(fd: FormData): Routes {
+    const routes: Routes = {};
+    for (const event of NOTIFICATION_EVENTS) {
+        const row: Partial<Record<NotificationChannel, boolean>> = {};
+        for (const channel of NOTIFICATION_CHANNELS) {
+            row[channel] = fd.get(routeField(event, channel)) === 'on';
+        }
+        routes[event] = row;
+    }
+    return routes;
+}
+
+/** SOP lifecycle events are previewed with a real version. */
+export function needsVersion(event: string): boolean {
+    return event === 'sop_rc' || event === 'sop_published' || event === 'sop_rejected';
+}
+
+/** The preview form's event and version, or null for an unknown event. */
+export function previewFromForm(fd: FormData): { event: NotificationEvent; version_id: string } | null {
+    const event = String(fd.get('event') ?? '') as NotificationEvent;
+    if (!NOTIFICATION_EVENTS.includes(event)) return null;
+    // A version only means something for a lifecycle event.
+    const version_id = needsVersion(event) ? String(fd.get('version_id') ?? '').trim() : '';
+    return { event, version_id };
+}
+
+/**
+ * Whether a Slack webhook URL points at Slack itself. Mattermost and
+ * Rocket.Chat accept the same messages on their own hosts, so another host
+ * is only worth a warning, in case of a typo or a pasted wrong URL.
+ */
+export function isSlackHost(raw: string): boolean {
+    try {
+        return new URL(raw).hostname.toLowerCase() === 'hooks.slack.com';
+    } catch {
+        return false;
     }
 }

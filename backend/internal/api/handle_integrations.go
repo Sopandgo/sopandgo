@@ -93,7 +93,7 @@ func (s *Server) handleAdminPutWebhookIntegration(w http.ResponseWriter, r *http
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	err := s.integrationSettings.SaveWebhook(notify.SaveWebhookInput{
+	newSecret, err := s.integrationSettings.SaveWebhook(notify.SaveWebhookInput{
 		Enabled:             req.Enabled,
 		URL:                 strings.TrimSpace(req.URL),
 		BearerToken:         req.BearerToken,
@@ -109,7 +109,15 @@ func (s *Server) handleAdminPutWebhookIntegration(w http.ResponseWriter, r *http
 		"enabled":               req.Enabled,
 		"allow_private_network": req.AllowPrivateNetwork,
 	})
-	w.WriteHeader(http.StatusNoContent)
+	if newSecret == "" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	// The first save made the webhook's signing secret: show it this once.
+	s.writeAudit(audit.EventWebhookSigningSecretRotated, audit.EntityIntegration, notify.ChannelWebhook, &actorID, map[string]any{
+		"channel": notify.ChannelWebhook, "created_on_save": true,
+	})
+	writeJSON(w, http.StatusOK, map[string]string{"signing_secret": newSecret})
 }
 
 // handleAdminRotateWebhookSigningSecret makes a new Standard Webhooks

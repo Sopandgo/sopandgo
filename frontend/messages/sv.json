@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Signeringsnyckel",
   "settings_webhook_signing_create": "Skapa signeringsnyckel",
   "settings_webhook_signing_failed": "Det gick inte att skapa en signeringsnyckel. Försök igen.",
-  "settings_webhook_signing_off": "Inte angiven. Begäranden signeras inte.",
+  "settings_webhook_signing_off": "En signeringsnyckel skapas när du sparar webhooken första gången.",
   "settings_webhook_signing_on": "Angiven. Varje begäran signeras. Vid byte fortsätter den gamla nyckeln att signera bredvid den nya i 24 timmar.",
   "settings_webhook_signing_rotate": "Byt signeringsnyckel",
   "settings_webhook_signing_shown_once": "Kopiera nyckeln till mottagaren nu. Den visas inte igen.",
-  "users_email_opt_outs": "Avstängda mejl: {events}"
+  "users_email_opt_outs": "Avstängda mejl: {events}",
+  "settings_slack_host_warning": "Sparat. Den här URL:en ligger inte på hooks.slack.com. Det går bra för Mattermost eller Rocket.Chat; för Slack, kontrollera att du klistrade in URL:en för incoming webhook.",
+  "settings_webhook_unsigned": "Begäranden signeras inte. Den här webhooken sattes upp innan signering fanns. Skapa en signeringsnyckel och lägg in den hos mottagaren, så att den kan kontrollera att begäranden kommer från den här instansen.",
+  "settings_webhook_private_note": "Begäranden kan nå tjänster i serverns eget nätverk. Stäng av det om mottagaren finns på internet.",
+  "email_preferences_mandatory_published": "Obligatoriskt: alla som läser SOP:er behöver veta när en ny version gäller.",
+  "email_preferences_mandatory_security": "Obligatoriskt: det här är en säkerhetsvarning."
 }

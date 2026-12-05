@@ -230,12 +230,14 @@ func TestNotifications_ReadersCannotOptOutButApproversCan(t *testing.T) {
 
 	prefs := decode[struct {
 		Preferences []struct {
-			Event     string `json:"event"`
-			Mandatory bool   `json:"mandatory"`
-			Enabled   bool   `json:"enabled"`
+			Event           string `json:"event"`
+			Mandatory       bool   `json:"mandatory"`
+			MandatoryReason string `json:"mandatory_reason"`
+			Enabled         bool   `json:"enabled"`
 		} `json:"preferences"`
 	}](t, reader.do(http.MethodGet, "/api/auth/me/notification-preferences", nil))
-	if len(prefs.Preferences) != 1 || prefs.Preferences[0].Event != "sop_published" || !prefs.Preferences[0].Mandatory {
+	if len(prefs.Preferences) != 1 || prefs.Preferences[0].Event != "sop_published" || !prefs.Preferences[0].Mandatory ||
+		prefs.Preferences[0].MandatoryReason != "version_in_force" {
 		t.Fatalf("a reader only receives the mandatory publish notice: %+v", prefs)
 	}
 	if rec := reader.do(http.MethodPut, "/api/auth/me/notification-preferences", map[string]any{"event": "sop_published", "enabled": false}); rec.Code != http.StatusBadRequest {
@@ -470,13 +472,23 @@ func (s *webhookSink) last() (*http.Request, []byte) {
 	return s.requests[len(s.requests)-1], s.bodies[len(s.bodies)-1]
 }
 
-func (l *lab) saveWebhook(url string, allowPrivate bool) {
+// saveWebhook saves the webhook and returns the signing secret the first
+// save creates ("" on later saves).
+func (l *lab) saveWebhook(url string, allowPrivate bool) string {
 	l.t.Helper()
-	if rec := l.admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
+	rec := l.admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
 		"enabled": true, "url": url, "allow_private_network": allowPrivate,
-	}); rec.Code != http.StatusNoContent {
-		l.t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
+	})
+	switch rec.Code {
+	case http.StatusNoContent:
+		return ""
+	case http.StatusOK:
+		return decode[struct {
+			SigningSecret string `json:"signing_secret"`
+		}](l.t, rec).SigningSecret
 	}
+	l.t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
+	return ""
 }
 
 type deliveryList struct {
@@ -616,7 +628,11 @@ func verifySignature(t *testing.T, secret, header, id, ts string, body []byte) b
 func TestNotifications_WebhookIsSignedAndCarriesAStableID(t *testing.T) {
 	l := newLab(t)
 	sink := newSink(t)
-	l.saveWebhook(sink.srv.URL, true)
+	// A new webhook is signed from its first save.
+	first := l.saveWebhook(sink.srv.URL, true)
+	if !strings.HasPrefix(first, "whsec_") {
+		t.Fatalf("the first save should create a signing secret, got %q", first)
+	}
 
 	rotate := func() string {
 		rec := l.admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/signing-secret", nil)
@@ -627,7 +643,6 @@ func TestNotifications_WebhookIsSignedAndCarriesAStableID(t *testing.T) {
 			Secret string `json:"secret"`
 		}](t, rec).Secret
 	}
-	first := rotate()
 
 	sink.setStatus(http.StatusServiceUnavailable)
 	sopID, v := l.draft("Signed SOP")

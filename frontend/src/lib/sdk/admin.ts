@@ -405,7 +405,7 @@ export const admin = (client: Client) => ({
         url: string;
         bearer_token: string;
         allow_private_network?: boolean;
-    }): Promise<void> => {
+    }): Promise<string | null> => {
         const res = await client.fetch('/admin/settings/integrations/webhook', {
             method: 'PUT',
             body: payload
@@ -416,6 +416,12 @@ export const admin = (client: Client) => ({
             throw new Error(t || 'WEBHOOK_SETTINGS_VALIDATION_FAILED');
         }
         if (!res.ok) throw new Error('WEBHOOK_SETTINGS_SAVE_FAILED');
+        // The first save of a webhook creates its signing secret and returns it once.
+        if (res.status === 200) {
+            const body = (await res.json()) as { signing_secret?: string };
+            return body.signing_secret || null;
+        }
+        return null;
     },
 
     sendIntegrationTest: async (channel: 'slack' | 'gotify' | 'webhook'): Promise<void> => {

@@ -270,20 +270,24 @@ func (s *SettingsStore) SaveGotify(in SaveGotifyInput) error {
 	return err
 }
 
-// SaveWebhook upserts generic webhook settings.
-// BearerToken "-" clears a previously stored bearer token.
-func (s *SettingsStore) SaveWebhook(in SaveWebhookInput) error {
+// SaveWebhook stores the webhook settings; BearerToken "-" clears a stored
+// bearer token. The first save that gives the
+// webhook a URL also creates its signing secret, so every new webhook is
+// signed; that secret is returned (shown once) and is empty otherwise. A
+// webhook saved before signing existed keeps going unsigned until an admin
+// creates a secret, since nobody has seen one to give the receiver.
+func (s *SettingsStore) SaveWebhook(in SaveWebhookInput) (string, error) {
 	if err := s.ensureRow(); err != nil {
-		return err
+		return "", err
 	}
 	d, err := s.loadRow()
 	if err != nil {
-		return err
+		return "", err
 	}
 	hookURL := strings.TrimSpace(in.URL)
 	if hookURL != "" {
 		if err := validateHTTPURL(hookURL); err != nil {
-			return err
+			return "", err
 		}
 	}
 	bearerEnc := d.webhookBearerEnc
@@ -294,23 +298,36 @@ func (s *SettingsStore) SaveWebhook(in SaveWebhookInput) error {
 		bearerEnc = nil
 	default:
 		if !s.KeyConfigured() {
-			return ErrKeyMissing
+			return "", ErrKeyMissing
 		}
 		bearerEnc, err = secrets.Seal(s.key, []byte(strings.TrimSpace(in.BearerToken)))
 		if err != nil {
-			return fmt.Errorf("encrypt webhook bearer: %w", err)
+			return "", fmt.Errorf("encrypt webhook bearer: %w", err)
 		}
 	}
 	if in.Enabled && hookURL == "" {
-		return ErrWebhookURLRequired
+		return "", ErrWebhookURLRequired
+	}
+	signingEnc, newSecret := d.signingEnc, ""
+	if d.webhookURL == "" && hookURL != "" && len(d.signingEnc) == 0 && s.KeyConfigured() {
+		if newSecret, err = NewSigningSecret(); err != nil {
+			return "", err
+		}
+		if signingEnc, err = secrets.Seal(s.key, []byte(newSecret)); err != nil {
+			return "", fmt.Errorf("encrypt webhook signing secret: %w", err)
+		}
 	}
 	_, err = s.db.Exec(`
 		UPDATE integration_settings SET
-			webhook_enabled = ?, webhook_url = ?, webhook_bearer_enc = ?, webhook_allow_private = ?, updated_at = ?
+			webhook_enabled = ?, webhook_url = ?, webhook_bearer_enc = ?, webhook_allow_private = ?,
+			webhook_signing_secret_enc = ?, updated_at = ?
 		WHERE id = 1
 	`, boolInt(in.Enabled), hookURL, bearerEnc, pickBool(in.AllowPrivateNetwork, d.webhookAllowPrivate),
-		time.Now().UTC().Format(time.RFC3339))
-	return err
+		signingEnc, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return "", err
+	}
+	return newSecret, nil
 }
 
 // signingGrace is how long the previous webhook signing secret still signs

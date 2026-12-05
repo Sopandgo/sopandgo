@@ -1291,9 +1291,14 @@
   "settings_webhook_signing": "Podpisové tajemství",
   "settings_webhook_signing_create": "Vytvořit podpisové tajemství",
   "settings_webhook_signing_failed": "Podpisové tajemství se nepodařilo vytvořit. Zkuste to znovu.",
-  "settings_webhook_signing_off": "Nenastaveno. Požadavky nejsou podepsány.",
+  "settings_webhook_signing_off": "Podpisové tajemství se vytvoří při prvním uložení webhooku.",
   "settings_webhook_signing_on": "Nastaveno. Každý požadavek je podepsán. Při výměně staré tajemství podepisuje vedle nového ještě 24 hodin.",
   "settings_webhook_signing_rotate": "Vyměnit podpisové tajemství",
   "settings_webhook_signing_shown_once": "Zkopírujte toto tajemství hned do příjemce. Znovu se nezobrazí.",
-  "users_email_opt_outs": "Vypnuté e-maily: {events}"
+  "users_email_opt_outs": "Vypnuté e-maily: {events}",
+  "settings_slack_host_warning": "Uloženo. Tato URL není na hooks.slack.com. Pro Mattermost nebo Rocket.Chat je to v pořádku; u Slacku zkontrolujte, že jste vložili URL příchozího webhooku.",
+  "settings_webhook_unsigned": "Požadavky nejsou podepsány. Tento webhook byl nastaven dřív, než existovalo podepisování. Vytvořte podpisové tajemství a zadejte ho příjemci, aby mohl ověřit, že požadavky pocházejí z této instance.",
+  "settings_webhook_private_note": "Požadavky mohou dosáhnout služeb ve vlastní síti tohoto serveru. Vypněte to, pokud je příjemce na internetu.",
+  "email_preferences_mandatory_published": "Povinné: každý, kdo čte SOP, musí vědět, kdy platí nová verze.",
+  "email_preferences_mandatory_security": "Povinné: jde o bezpečnostní upozornění."
 }

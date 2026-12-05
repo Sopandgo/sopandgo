@@ -10,9 +10,13 @@
     let { data, form }: { data: any; form: any } = $props();
 
     const integrations = $derived(data.integrations);
-    const saveSlackResult = $derived(form?.saveSlack as { error?: string; ok?: boolean } | undefined);
+    const saveSlackResult = $derived(
+        form?.saveSlack as { error?: string; ok?: boolean; warning?: string } | undefined
+    );
     const saveGotifyResult = $derived(form?.saveGotify as { error?: string; ok?: boolean } | undefined);
-    const saveWebhookResult = $derived(form?.saveWebhook as { error?: string; ok?: boolean } | undefined);
+    const saveWebhookResult = $derived(
+        form?.saveWebhook as { error?: string; ok?: boolean; signingSecret?: string | null } | undefined
+    );
     const testSlackResult = $derived(form?.testSlack as { error?: string; ok?: boolean } | undefined);
     const testGotifyResult = $derived(form?.testGotify as { error?: string; ok?: boolean } | undefined);
     const testWebhookResult = $derived(form?.testWebhook as { error?: string; ok?: boolean } | undefined);
@@ -34,6 +38,8 @@
     const rotateResult = $derived(
         form?.rotateSigning as { error?: string; ok?: boolean; secret?: string } | undefined
     );
+    // A secret is shown once: right after it is created by rotating or by the webhook's first save.
+    const newSecret = $derived(rotateResult?.secret ?? saveWebhookResult?.signingSecret ?? null);
 </script>
 
 <svelte:head>
@@ -165,7 +171,7 @@
         saveResult={saveWebhookResult}
         testResult={testWebhookResult}
         toggleResult={toggleResult('webhook')}
-        openWhen={Boolean(rotateResult)}
+        openWhen={Boolean(rotateResult || saveWebhookResult?.signingSecret)}
         savedMessage={m.settings_webhook_saved()}
         testSentMessage={m.settings_webhook_test_sent()}
     >
@@ -214,18 +220,24 @@
                     />
                 </span>
             </label>
+            {#if webhookPrivate}
+                <p class="text-xs text-base-content/70">{m.settings_webhook_private_note()}</p>
+            {/if}
             <div class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-4">
                 <span class="text-sm font-medium">{m.settings_webhook_signing()}</span>
-                <span class="text-xs text-base-content/70">
-                    {integrations?.webhook?.signing_secret_configured
-                        ? m.settings_webhook_signing_on()
-                        : m.settings_webhook_signing_off()}
-                </span>
+                {#if integrations?.webhook?.signing_secret_configured}
+                    <span class="text-xs text-base-content/70">{m.settings_webhook_signing_on()}</span>
+                {:else if integrations?.webhook?.configured}
+                    <!-- A webhook saved before signing existed: nobody has a secret to give the receiver yet. -->
+                    <Alert type="warning" message={m.settings_webhook_unsigned()} />
+                {:else}
+                    <span class="text-xs text-base-content/70">{m.settings_webhook_signing_off()}</span>
+                {/if}
                 {#if rotateResult?.error}
                     <Alert type="error" message={rotateResult.error} />
-                {:else if rotateResult?.secret}
+                {:else if newSecret}
                     <Alert type="success" message={m.settings_webhook_signing_shown_once()} />
-                    <code class="break-all rounded-box bg-base-200 p-2 font-mono text-xs">{rotateResult.secret}</code>
+                    <code class="break-all rounded-box bg-base-200 p-2 font-mono text-xs">{newSecret}</code>
                 {/if}
                 <div>
                     <button type="submit" formaction="?/rotateSigning" class="btn btn-sm">

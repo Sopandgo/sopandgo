@@ -1,0 +1,45 @@
+{
+  "blocks": [
+    {
+      "text": {
+        "text": "SOP veröffentlicht: Water \u003cProtocol\u003e \u0026 *rinse*",
+        "type": "plain_text"
+      },
+      "type": "header"
+    },
+    {
+      "text": {
+        "text": "Version 3 ist jetzt veröffentlicht. Add the rinse step [60 °C]",
+        "type": "mrkdwn"
+      },
+      "type": "section"
+    },
+    {
+      "elements": [
+        {
+          "text": "Version 3",
+          "type": "mrkdwn"
+        },
+        {
+          "text": "Von Ada Approver",
+          "type": "mrkdwn"
+        }
+      ],
+      "type": "context"
+    },
+    {
+      "elements": [
+        {
+          "text": {
+            "text": "SOP öffnen",
+            "type": "plain_text"
+          },
+          "type": "button",
+          "url": "https://lab.example.org/sops/sop-1/v/latest"
+        }
+      ],
+      "type": "actions"
+    }
+  ],
+  "text": "SOP veröffentlicht: Water \u0026lt;Protocol\u0026gt; \u0026amp; *rinse*\nVersion 3 ist jetzt veröffentlicht. Add the rinse step [60 °C]\nhttps://lab.example.org/sops/sop-1/v/latest"
+}

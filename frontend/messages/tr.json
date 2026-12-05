@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "İmzalama anahtarı",
   "settings_webhook_signing_create": "İmzalama anahtarı oluştur",
   "settings_webhook_signing_failed": "İmzalama anahtarı oluşturulamadı. Tekrar deneyin.",
-  "settings_webhook_signing_off": "Ayarlanmadı. İstekler imzalanmaz.",
+  "settings_webhook_signing_off": "Webhook'u ilk kaydettiğinizde bir imzalama anahtarı oluşturulur.",
   "settings_webhook_signing_on": "Ayarlandı. Her istek imzalanır. Değiştirildiğinde eski anahtar 24 saat boyunca yenisiyle birlikte imzalamaya devam eder.",
   "settings_webhook_signing_rotate": "İmzalama anahtarını değiştir",
   "settings_webhook_signing_shown_once": "Bu anahtarı şimdi alıcıya kopyalayın. Bir daha gösterilmez.",
-  "users_email_opt_outs": "Kapatılan e-postalar: {events}"
+  "users_email_opt_outs": "Kapatılan e-postalar: {events}",
+  "settings_slack_host_warning": "Kaydedildi. Bu URL hooks.slack.com üzerinde değil. Mattermost veya Rocket.Chat için sorun yok; Slack için gelen webhook URL'sini yapıştırdığınızı kontrol edin.",
+  "settings_webhook_unsigned": "İstekler imzalanmıyor. Bu webhook imzalama özelliğinden önce kuruldu. Bir imzalama anahtarı oluşturup alıcıya ekleyin; böylece alıcı isteklerin bu kurulumdan geldiğini doğrulayabilir.",
+  "settings_webhook_private_note": "İstekler bu sunucunun kendi ağındaki hizmetlere ulaşabilir. Alıcı internetteyse bunu kapatın.",
+  "email_preferences_mandatory_published": "Zorunlu: SOP'leri okuyan herkesin yeni bir sürümün ne zaman geçerli olduğunu bilmesi gerekir.",
+  "email_preferences_mandatory_security": "Zorunlu: bu bir güvenlik uyarısıdır."
 }

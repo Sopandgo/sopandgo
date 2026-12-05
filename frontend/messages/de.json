@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Signaturschlüssel",
   "settings_webhook_signing_create": "Signaturschlüssel erstellen",
   "settings_webhook_signing_failed": "Der Signaturschlüssel konnte nicht erstellt werden. Versuche es erneut.",
-  "settings_webhook_signing_off": "Nicht gesetzt. Anfragen werden nicht signiert.",
+  "settings_webhook_signing_off": "Beim ersten Speichern des Webhooks wird ein Signaturschlüssel erstellt.",
   "settings_webhook_signing_on": "Gesetzt. Jede Anfrage wird signiert. Beim Wechsel signiert der alte Schlüssel 24 Stunden lang neben dem neuen weiter.",
   "settings_webhook_signing_rotate": "Signaturschlüssel wechseln",
   "settings_webhook_signing_shown_once": "Kopiere diesen Schlüssel jetzt in den Empfänger. Er wird nicht noch einmal angezeigt.",
-  "users_email_opt_outs": "Ausgeschaltete E-Mails: {events}"
+  "users_email_opt_outs": "Ausgeschaltete E-Mails: {events}",
+  "settings_slack_host_warning": "Gespeichert. Diese URL liegt nicht auf hooks.slack.com. Für Mattermost oder Rocket.Chat ist das in Ordnung; prüfe bei Slack, ob du die Incoming-Webhook-URL eingefügt hast.",
+  "settings_webhook_unsigned": "Anfragen werden nicht signiert. Dieser Webhook wurde eingerichtet, bevor es Signaturen gab. Erstelle einen Signaturschlüssel und hinterlege ihn beim Empfänger, damit er prüfen kann, dass Anfragen von dieser Instanz kommen.",
+  "settings_webhook_private_note": "Anfragen können Dienste im eigenen Netz dieses Servers erreichen. Schalte das aus, wenn der Empfänger im Internet liegt.",
+  "email_preferences_mandatory_published": "Pflicht: Alle, die SOPs lesen, müssen wissen, wann eine neue Version gilt.",
+  "email_preferences_mandatory_security": "Pflicht: Das ist eine Sicherheitswarnung."
 }

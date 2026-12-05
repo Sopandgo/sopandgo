@@ -276,7 +276,7 @@ func TestNotify_EchoedSecretsAreRedactedInEveryEncoding(t *testing.T) {
 	admin := newAdminClient(t, env)
 	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
 		"enabled": true, "url": echo.URL + "/hooks/" + pathSecret + "?k=" + pathSecret, "allow_private_network": true,
-	}); rec.Code != http.StatusNoContent {
+	}); rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
 		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)
@@ -302,7 +302,7 @@ func TestNotify_ShortSecretIsRedactedOnlyAsAWholeWord(t *testing.T) {
 	admin := newAdminClient(t, env)
 	if rec := admin.do(http.MethodPut, "/api/admin/settings/integrations/webhook", map[string]any{
 		"enabled": true, "url": echo.URL, "bearer_token": "ab", "allow_private_network": true,
-	}); rec.Code != http.StatusNoContent {
+	}); rec.Code != http.StatusOK && rec.Code != http.StatusNoContent {
 		t.Fatalf("save webhook: %d %s", rec.Code, rec.Body.String())
 	}
 	rec := admin.do(http.MethodPost, "/api/admin/settings/integrations/webhook/test", nil)

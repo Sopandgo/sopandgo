@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Segreto di firma",
   "settings_webhook_signing_create": "Crea segreto di firma",
   "settings_webhook_signing_failed": "Impossibile creare un segreto di firma. Riprova.",
-  "settings_webhook_signing_off": "Non impostato. Le richieste non sono firmate.",
+  "settings_webhook_signing_off": "Al primo salvataggio del webhook viene creato un segreto di firma.",
   "settings_webhook_signing_on": "Impostato. Ogni richiesta è firmata. Alla rotazione il vecchio segreto continua a firmare accanto al nuovo per 24 ore.",
   "settings_webhook_signing_rotate": "Ruota segreto di firma",
   "settings_webhook_signing_shown_once": "Copia ora questo segreto nel destinatario. Non verrà più mostrato.",
-  "users_email_opt_outs": "Email disattivate: {events}"
+  "users_email_opt_outs": "Email disattivate: {events}",
+  "settings_slack_host_warning": "Salvato. Questo URL non è su hooks.slack.com. Va bene per Mattermost o Rocket.Chat; per Slack, verifica di aver incollato l'URL del webhook in entrata.",
+  "settings_webhook_unsigned": "Le richieste non sono firmate. Questo webhook è stato configurato prima che esistessero le firme. Crea un segreto di firma e aggiungilo al destinatario, così può verificare che le richieste arrivano da questa istanza.",
+  "settings_webhook_private_note": "Le richieste possono raggiungere servizi nella rete di questo server. Disattivalo se il destinatario è su internet.",
+  "email_preferences_mandatory_published": "Obbligatoria: chi legge le SOP deve sapere quando entra in vigore una nuova versione.",
+  "email_preferences_mandatory_security": "Obbligatoria: è un avviso di sicurezza."
 }

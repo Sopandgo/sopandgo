@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
@@ -80,10 +81,20 @@ func TestAPI_AdminIntegrations(t *testing.T) {
 			"enabled":      true,
 			"url":          "https://example.com/hook",
 			"bearer_token": "secret",
-			"events":       []string{notify.EventSOPPublished, notify.EventBackupS3Failed},
+		})
+		// The first save signs the webhook and shows its secret once.
+		var created struct {
+			SigningSecret string `json:"signing_secret"`
+		}
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &created) != nil ||
+			!strings.HasPrefix(created.SigningSecret, "whsec_") {
+			t.Fatalf("webhook first save: want 200 with a signing secret, got %d %s", rec.Code, rec.Body.String())
+		}
+		rec = doRequest(http.MethodPut, "/api/admin/settings/integrations/webhook", adminToken, map[string]any{
+			"enabled": true, "url": "https://example.com/hook",
 		})
 		if rec.Code != http.StatusNoContent {
-			t.Fatalf("webhook: %d %s", rec.Code, rec.Body.String())
+			t.Fatalf("webhook second save keeps the secret: want 204, got %d %s", rec.Code, rec.Body.String())
 		}
 
 		rec = doRequest(http.MethodGet, "/api/admin/settings/integrations", adminToken, nil)

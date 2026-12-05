@@ -18,7 +18,10 @@
         channelLabel,
         eventLabel,
         groupLabel,
+        mandatoryReasonLabel,
+        needsVersion,
         reasonLabel,
+        routeField,
         severityLabel,
         statusBadge,
         statusLabel
@@ -67,7 +70,7 @@
             previewVersion = preview.input.version_id;
         }
     });
-    const lifecycle = $derived(['sop_rc', 'sop_published', 'sop_rejected'].includes(previewEvent));
+    const lifecycle = $derived(needsVersion(previewEvent));
 
     function when(iso?: string): string {
         return iso ? new Date(iso).toLocaleString(getLocale()) : '';
@@ -181,7 +184,7 @@
                                                     count: String(row.audience_count)
                                                 })}
                                                 {#if row.email_mandatory}
-                                                    · {m.notifications_mandatory()}
+                                                    · <span title={mandatoryReasonLabel(row.mandatory_reason)}>{m.notifications_mandatory()}</span>
                                                 {/if}
                                             </div>
                                         </td>
@@ -189,7 +192,7 @@
                                             <td class="text-center">
                                                 <input
                                                     type="checkbox"
-                                                    name="route:{row.type}:{channel}"
+                                                    name={routeField(row.type, channel)}
                                                     class="checkbox checkbox-sm checkbox-primary"
                                                     checked={row.routes[channel] ?? false}
                                                     aria-label={m.notifications_route_label({

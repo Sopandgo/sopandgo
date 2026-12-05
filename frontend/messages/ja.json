@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "署名シークレット",
   "settings_webhook_signing_create": "署名シークレットを作成",
   "settings_webhook_signing_failed": "署名シークレットを作成できませんでした。もう一度お試しください。",
-  "settings_webhook_signing_off": "未設定。リクエストは署名されません。",
+  "settings_webhook_signing_off": "Webhook を初めて保存すると署名シークレットが作成されます。",
   "settings_webhook_signing_on": "設定済み。すべてのリクエストに署名します。更新すると、古いシークレットも 24 時間は新しいものと並んで署名を続けます。",
   "settings_webhook_signing_rotate": "署名シークレットを更新",
   "settings_webhook_signing_shown_once": "このシークレットを今すぐ受信側にコピーしてください。再表示されません。",
-  "users_email_opt_outs": "オフにしたメール：{events}"
+  "users_email_opt_outs": "オフにしたメール：{events}",
+  "settings_slack_host_warning": "保存しました。この URL は hooks.slack.com ではありません。Mattermost や Rocket.Chat なら問題ありません。Slack の場合は Incoming Webhook の URL を貼り付けたか確認してください。",
+  "settings_webhook_unsigned": "リクエストは署名されていません。この Webhook は署名機能の導入前に設定されました。署名シークレットを作成して受信側に登録すると、受信側はリクエストがこのインスタンスからのものか確認できます。",
+  "settings_webhook_private_note": "リクエストがこのサーバー自身のネットワーク内のサービスに届く可能性があります。受信側がインターネット上にある場合はオフにしてください。",
+  "email_preferences_mandatory_published": "必須：SOP を閲覧するすべての人が、新しいバージョンがいつ有効になるかを知る必要があります。",
+  "email_preferences_mandatory_security": "必須：これはセキュリティアラートです。"
 }

@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import * as m from '#lib/paraglide/messages.js';
+import { isSlackHost } from '#lib/notifications.js';
 import type { Actions, PageServerLoad } from './$types';
 /** The channel's own answer when a test reached it and failed, already free of secrets. */
 function sendFailure(msg: string): string {
@@ -24,7 +25,9 @@ export const actions: Actions = {
         const webhook_url = String(fd.get('webhook_url') ?? '').trim();
         try {
             await locals.api.admin.updateSlackIntegration({ enabled, webhook_url });
-            return { saveSlack: { ok: true } };
+            // Saved either way: Mattermost and Rocket.Chat take Slack messages on their own hosts.
+            const warning = webhook_url && !isSlackHost(webhook_url) ? m.settings_slack_host_warning() : undefined;
+            return { saveSlack: { ok: true, warning } };
         } catch (err: unknown) {
             const code = err instanceof Error ? err.message : '';
             if (code === 'SMTP_ENCRYPTION_KEY_MISSING') {
@@ -73,8 +76,13 @@ export const actions: Actions = {
         const bearer_token = String(fd.get('bearer_token') ?? '');
         const allow_private_network = fd.get('allow_private_network') === 'on';
         try {
-            await locals.api.admin.updateWebhookIntegration({ enabled, url, bearer_token, allow_private_network });
-            return { saveWebhook: { ok: true } };
+            const signingSecret = await locals.api.admin.updateWebhookIntegration({
+                enabled,
+                url,
+                bearer_token,
+                allow_private_network
+            });
+            return { saveWebhook: { ok: true, signingSecret } };
         } catch (err: unknown) {
             const code = err instanceof Error ? err.message : '';
             if (code === 'SMTP_ENCRYPTION_KEY_MISSING') {

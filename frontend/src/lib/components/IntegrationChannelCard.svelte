@@ -15,7 +15,7 @@
      * sends with the saved settings. Which events a channel receives is set on
      * Settings → Notifications.
      */
-    type ActionResult = { error?: string; ok?: boolean } | undefined;
+    type ActionResult = { error?: string; ok?: boolean; warning?: string } | undefined;
 
     interface Props {
         /** Channel key the `setEnabled` action switches. */
@@ -146,6 +146,9 @@
         <Alert type="error" message={saveResult.error} />
     {:else if saveResult?.ok}
         <Alert type="success" message={savedMessage} />
+        {#if saveResult.warning}
+            <Alert type="warning" message={saveResult.warning} />
+        {/if}
     {/if}
     {#if testResult?.error}
         <Alert type="error" message={testResult.error} />

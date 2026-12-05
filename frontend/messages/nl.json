@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Ondertekeningsgeheim",
   "settings_webhook_signing_create": "Ondertekeningsgeheim maken",
   "settings_webhook_signing_failed": "Kon geen ondertekeningsgeheim maken. Probeer het opnieuw.",
-  "settings_webhook_signing_off": "Niet ingesteld. Verzoeken worden niet ondertekend.",
+  "settings_webhook_signing_off": "Bij het eerste opslaan van de webhook wordt een ondertekeningsgeheim gemaakt.",
   "settings_webhook_signing_on": "Ingesteld. Elk verzoek wordt ondertekend. Bij vervangen blijft het oude geheim 24 uur naast het nieuwe ondertekenen.",
   "settings_webhook_signing_rotate": "Ondertekeningsgeheim vervangen",
   "settings_webhook_signing_shown_once": "Kopieer dit geheim nu naar de ontvanger. Het wordt niet opnieuw getoond.",
-  "users_email_opt_outs": "Uitgezette e-mails: {events}"
+  "users_email_opt_outs": "Uitgezette e-mails: {events}",
+  "settings_slack_host_warning": "Opgeslagen. Deze URL staat niet op hooks.slack.com. Voor Mattermost of Rocket.Chat is dat prima; controleer voor Slack of je de incoming-webhook-URL hebt geplakt.",
+  "settings_webhook_unsigned": "Verzoeken worden niet ondertekend. Deze webhook is ingesteld voordat ondertekening bestond. Maak een ondertekeningsgeheim en voeg het toe aan de ontvanger, zodat die kan controleren dat verzoeken van deze instantie komen.",
+  "settings_webhook_private_note": "Verzoeken kunnen diensten in het eigen netwerk van deze server bereiken. Zet dit uit als de ontvanger op internet staat.",
+  "email_preferences_mandatory_published": "Verplicht: iedereen die SOP's leest, moet weten wanneer een nieuwe versie geldt.",
+  "email_preferences_mandatory_security": "Verplicht: dit is een beveiligingswaarschuwing."
 }

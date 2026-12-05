@@ -12,7 +12,7 @@
     import TwoFactorSettings from '#lib/components/TwoFactorSettings.svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { applyTheme } from '#lib/theme.js';
-    import { eventLabel } from '#lib/notifications.js';
+    import { eventLabel, mandatoryReasonLabel } from '#lib/notifications.js';
     import type { EmailPreference } from '#lib/sdk/types.js';
     import {
         BellIcon,
@@ -332,7 +332,7 @@
                                                 <span class="flex flex-col gap-0.5">
                                                     <span class="text-sm font-medium">{eventLabel(pref.event)}</span>
                                                     {#if pref.mandatory}
-                                                        <span class="text-xs text-base-content/70">{m.email_preferences_mandatory()}</span>
+                                                        <span class="text-xs text-base-content/70">{mandatoryReasonLabel(pref.mandatory_reason)}</span>
                                                     {/if}
                                                 </span>
                                                 <span class="flex items-center gap-2 text-sm">

@@ -60,7 +60,7 @@ func TestOutbox_DeliveryDiesAfterEveryRetryFailsAndCanBeResent(t *testing.T) {
 
 	ss := NewSettingsStore(store.DB, testKey())
 	allow := true
-	if err := ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: srv.URL, AllowPrivateNetwork: &allow}); err != nil {
+	if _, err := ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: srv.URL, AllowPrivateNetwork: &allow}); err != nil {
 		t.Fatal(err)
 	}
 	auditor := &recordingAuditor{}
@@ -119,7 +119,7 @@ func TestOutbox_TwoProcessesDrainingOneDatabaseSendOnce(t *testing.T) {
 	defer srv.Close()
 
 	allow := true
-	if err := NewSettingsStore(store.DB, testKey()).SaveWebhook(SaveWebhookInput{Enabled: true, URL: srv.URL, AllowPrivateNetwork: &allow}); err != nil {
+	if _, err := NewSettingsStore(store.DB, testKey()).SaveWebhook(SaveWebhookInput{Enabled: true, URL: srv.URL, AllowPrivateNetwork: &allow}); err != nil {
 		t.Fatal(err)
 	}
 	// The server's worker and recover-admin each build their own service.
@@ -141,5 +141,44 @@ func TestOutbox_TwoProcessesDrainingOneDatabaseSendOnce(t *testing.T) {
 	wg.Wait()
 	if calls != 1 {
 		t.Fatalf("the alert was sent %d times", calls)
+	}
+}
+
+func TestOutbox_QueuedDeliveriesSurviveARestart(t *testing.T) {
+	dir := t.TempDir()
+	var mu sync.Mutex
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		mu.Lock()
+		calls++
+		mu.Unlock()
+	}))
+	defer srv.Close()
+
+	// Queue an alert, then stop before the worker runs.
+	store, err := storage.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allow := true
+	ss := NewSettingsStore(store.DB, testKey())
+	if _, err := ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: srv.URL, AllowPrivateNetwork: &allow}); err != nil {
+		t.Fatal(err)
+	}
+	NewService(ss, &recordingAuditor{}).Emit(context.Background(), Event{Type: EventBackupS3Failed, Detail: "bucket gone"})
+	store.DB.Close()
+	if calls != 0 {
+		t.Fatalf("nothing should be sent before the worker runs, got %d", calls)
+	}
+
+	// The next start delivers it.
+	store, err = storage.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.DB.Close()
+	n, err := NewService(NewSettingsStore(store.DB, testKey()), &recordingAuditor{}).DeliverDue(context.Background())
+	if err != nil || n != 1 || calls != 1 {
+		t.Fatalf("after a restart: delivered %d, calls %d, err %v", n, calls, err)
 	}
 }

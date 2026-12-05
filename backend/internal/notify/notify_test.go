@@ -39,7 +39,7 @@ func TestSettingsStore_SaveAndResolve(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := ss.SaveWebhook(SaveWebhookInput{
+	if _, err := ss.SaveWebhook(SaveWebhookInput{
 		Enabled:     true,
 		URL:         "https://example.com/hook",
 		BearerToken: "secret",
@@ -166,7 +166,8 @@ func TestSettingsStore_MalformedURLsAreInvalid(t *testing.T) {
 			return ss.SaveGotify(SaveGotifyInput{Enabled: true, URL: "gotify.local", Token: "tok"})
 		},
 		"webhook without host": func() error {
-			return ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: "https://"})
+			_, err := ss.SaveWebhook(SaveWebhookInput{Enabled: true, URL: "https://"})
+			return err
 		},
 	} {
 		err := save()

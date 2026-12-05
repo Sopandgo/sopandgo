@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Segredo de assinatura",
   "settings_webhook_signing_create": "Criar segredo de assinatura",
   "settings_webhook_signing_failed": "Não foi possível criar um segredo de assinatura. Tente novamente.",
-  "settings_webhook_signing_off": "Não definido. As requisições não são assinadas.",
+  "settings_webhook_signing_off": "Um segredo de assinatura é criado quando você salva o webhook pela primeira vez.",
   "settings_webhook_signing_on": "Definido. Cada requisição é assinada. Ao trocar, o segredo antigo continua assinando ao lado do novo por 24 horas.",
   "settings_webhook_signing_rotate": "Trocar segredo de assinatura",
   "settings_webhook_signing_shown_once": "Copie este segredo para o receptor agora. Ele não será exibido de novo.",
-  "users_email_opt_outs": "E-mails desativados: {events}"
+  "users_email_opt_outs": "E-mails desativados: {events}",
+  "settings_slack_host_warning": "Salvo. Esta URL não está em hooks.slack.com. Tudo bem para Mattermost ou Rocket.Chat; para o Slack, confira se você colou a URL do webhook de entrada.",
+  "settings_webhook_unsigned": "As requisições não são assinadas. Este webhook foi configurado antes de existirem assinaturas. Crie um segredo de assinatura e adicione-o ao receptor para que ele confira que as requisições vêm desta instância.",
+  "settings_webhook_private_note": "As requisições podem chegar a serviços da rede deste servidor. Desative se o receptor estiver na internet.",
+  "email_preferences_mandatory_published": "Obrigatório: todos que leem SOPs precisam saber quando uma nova versão entra em vigor.",
+  "email_preferences_mandatory_security": "Obrigatório: este é um alerta de segurança."
 }

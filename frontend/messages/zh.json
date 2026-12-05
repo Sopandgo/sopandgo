@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "签名密钥",
   "settings_webhook_signing_create": "创建签名密钥",
   "settings_webhook_signing_failed": "无法创建签名密钥。请重试。",
-  "settings_webhook_signing_off": "未设置。请求不签名。",
+  "settings_webhook_signing_off": "首次保存 webhook 时会创建签名密钥。",
   "settings_webhook_signing_on": "已设置。每个请求都会签名。轮换后，旧密钥会在 24 小时内与新密钥一起签名。",
   "settings_webhook_signing_rotate": "轮换签名密钥",
   "settings_webhook_signing_shown_once": "请立即将此密钥复制到接收方。它不会再次显示。",
-  "users_email_opt_outs": "已关闭的邮件：{events}"
+  "users_email_opt_outs": "已关闭的邮件：{events}",
+  "settings_slack_host_warning": "已保存。此 URL 不在 hooks.slack.com 上。对 Mattermost 或 Rocket.Chat 来说没有问题；如果是 Slack，请确认你粘贴的是传入 webhook 的 URL。",
+  "settings_webhook_unsigned": "请求未签名。此 webhook 在签名功能推出之前设置。请创建签名密钥并添加到接收方，以便它验证请求来自此实例。",
+  "settings_webhook_private_note": "请求可能到达此服务器自身网络中的服务。如果接收方在互联网上，请关闭此项。",
+  "email_preferences_mandatory_published": "必需：所有阅读 SOP 的人都需要知道新版本何时生效。",
+  "email_preferences_mandatory_security": "必需：这是一条安全警报。"
 }

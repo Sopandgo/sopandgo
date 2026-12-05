@@ -1291,9 +1291,14 @@
   "settings_webhook_signing": "Signing secret",
   "settings_webhook_signing_create": "Create signing secret",
   "settings_webhook_signing_failed": "Could not create a signing secret. Try again.",
-  "settings_webhook_signing_off": "Not set. Requests are not signed.",
+  "settings_webhook_signing_off": "A signing secret is created when you first save the webhook.",
   "settings_webhook_signing_on": "Set. Every request is signed. Rotating keeps the old secret signing beside the new one for 24 hours.",
   "settings_webhook_signing_rotate": "Rotate signing secret",
   "settings_webhook_signing_shown_once": "Copy this secret into the receiver now. It is not shown again.",
-  "users_email_opt_outs": "Emails switched off: {events}"
+  "users_email_opt_outs": "Emails switched off: {events}",
+  "settings_slack_host_warning": "Saved. This URL is not on hooks.slack.com. That is fine for Mattermost or Rocket.Chat; for Slack, check you pasted the incoming webhook URL.",
+  "settings_webhook_unsigned": "Requests are not signed. This webhook was set up before signing existed. Create a signing secret and add it to the receiver so it can check requests come from this instance.",
+  "settings_webhook_private_note": "Requests can reach services on this server's own network. Switch this off if the receiver is on the internet.",
+  "email_preferences_mandatory_published": "Required: everyone who reads SOPs needs to know when a new version is in force.",
+  "email_preferences_mandatory_security": "Required: this is a security alert."
 }

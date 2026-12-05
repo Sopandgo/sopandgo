@@ -427,6 +427,8 @@ export type NotificationChannel = 'email' | 'slack' | 'gotify' | 'webhook';
 export type NotificationAudience = 'readers' | 'approvers' | 'author' | 'admins';
 export type NotificationSeverity = 'info' | 'warning' | 'critical';
 export type NotificationGroup = 'lifecycle' | 'security' | 'operations';
+/** Why an email can't be switched off. */
+export type MandatoryReason = 'version_in_force' | 'security_alert';
 
 /** How a channel has been doing, from the delivery log. */
 export interface ChannelStatus {
@@ -462,6 +464,7 @@ export interface NotificationMatrixRow {
     severity: NotificationSeverity;
     audience: NotificationAudience;
     email_mandatory: boolean;
+    mandatory_reason?: MandatoryReason;
     audience_count: number;
     routes: Partial<Record<NotificationChannel, boolean>>;
 }
@@ -538,6 +541,7 @@ export interface EmailPreference {
     event: NotificationEvent;
     audience: NotificationAudience;
     mandatory: boolean;
+    mandatory_reason?: MandatoryReason;
     enabled: boolean;
 }
 

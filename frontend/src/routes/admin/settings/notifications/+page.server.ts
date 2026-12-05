@@ -1,6 +1,12 @@
 import { fail } from '@sveltejs/kit';
 import * as m from '#lib/paraglide/messages.js';
-import { DELIVERY_STATUSES, NOTIFICATION_CHANNELS, NOTIFICATION_EVENTS } from '#lib/notifications.js';
+import {
+    DELIVERY_STATUSES,
+    NOTIFICATION_CHANNELS,
+    NOTIFICATION_EVENTS,
+    previewFromForm,
+    routesFromForm
+} from '#lib/notifications.js';
 import type {
     DeliveryStatus,
     NotificationChannel,
@@ -46,12 +52,6 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 
 type PreviewInput = { event: NotificationEvent; version_id: string };
 
-function previewInput(fd: FormData): PreviewInput | null {
-    const event = pick<NotificationEvent>(String(fd.get('event') ?? ''), NOTIFICATION_EVENTS);
-    if (!event) return null;
-    return { event, version_id: String(fd.get('version_id') ?? '').trim() };
-}
-
 function previewError(err: unknown): string {
     const code = err instanceof Error ? err.message : '';
     if (code === 'VERSION_NOT_FOUND') return m.notifications_preview_version_missing();
@@ -78,13 +78,7 @@ async function runPreview(
 export const actions: Actions = {
     saveRoutes: async ({ locals, request }) => {
         const fd = await request.formData();
-        const routes: Partial<Record<NotificationEvent, Partial<Record<NotificationChannel, boolean>>>> = {};
-        for (const event of NOTIFICATION_EVENTS) {
-            routes[event] = {};
-            for (const channel of NOTIFICATION_CHANNELS) {
-                routes[event]![channel] = fd.get(`route:${event}:${channel}`) === 'on';
-            }
-        }
+        const routes = routesFromForm(fd);
         const ops_email = String(fd.get('ops_email') ?? '').trim();
         try {
             await locals.api.admin.updateNotifications({ routes, ops_email });
@@ -100,7 +94,7 @@ export const actions: Actions = {
     },
 
     preview: async ({ locals, request }) => {
-        const input = previewInput(await request.formData());
+        const input = previewFromForm(await request.formData());
         if (!input) return fail(400, { preview: { error: m.notifications_preview_failed() } });
         const preview = await runPreview(locals, input);
         return preview.error ? fail(400, { preview }) : { preview };
@@ -110,7 +104,7 @@ export const actions: Actions = {
     // then shows the same preview again.
     sendPreview: async ({ locals, request }) => {
         const fd = await request.formData();
-        const input = previewInput(fd);
+        const input = previewFromForm(fd);
         const channel = pick<NotificationChannel>(String(fd.get('channel') ?? ''), NOTIFICATION_CHANNELS);
         if (!input || !channel) return fail(400, { preview: { error: m.notifications_preview_failed() } });
         const preview = await runPreview(locals, input);

@@ -1288,9 +1288,14 @@
   "settings_webhook_signing": "Secret de signature",
   "settings_webhook_signing_create": "Créer un secret de signature",
   "settings_webhook_signing_failed": "Impossible de créer un secret de signature. Réessayez.",
-  "settings_webhook_signing_off": "Non défini. Les requêtes ne sont pas signées.",
+  "settings_webhook_signing_off": "Un secret de signature est créé au premier enregistrement du webhook.",
   "settings_webhook_signing_on": "Défini. Chaque requête est signée. Lors d'un renouvellement, l'ancien secret continue de signer à côté du nouveau pendant 24 heures.",
   "settings_webhook_signing_rotate": "Renouveler le secret de signature",
   "settings_webhook_signing_shown_once": "Copiez ce secret dans le destinataire maintenant. Il ne sera plus affiché.",
-  "users_email_opt_outs": "E-mails désactivés : {events}"
+  "users_email_opt_outs": "E-mails désactivés : {events}",
+  "settings_slack_host_warning": "Enregistré. Cette URL n'est pas sur hooks.slack.com. C'est normal pour Mattermost ou Rocket.Chat ; pour Slack, vérifiez que vous avez collé l'URL du webhook entrant.",
+  "settings_webhook_unsigned": "Les requêtes ne sont pas signées. Ce webhook a été configuré avant l'arrivée des signatures. Créez un secret de signature et ajoutez-le au destinataire pour qu'il puisse vérifier que les requêtes viennent de cette instance.",
+  "settings_webhook_private_note": "Les requêtes peuvent atteindre des services du réseau de ce serveur. Désactivez ceci si le destinataire est sur internet.",
+  "email_preferences_mandatory_published": "Obligatoire : toute personne qui lit les SOP doit savoir quand une nouvelle version s'applique.",
+  "email_preferences_mandatory_security": "Obligatoire : il s'agit d'une alerte de sécurité."
 }

@@ -5,7 +5,9 @@ type EmailPreference struct {
 	Event     string   `json:"event"`
 	Audience  Audience `json:"audience"`
 	Mandatory bool     `json:"mandatory"`
-	Enabled   bool     `json:"enabled"`
+	// MandatoryReason is why a mandatory email can't be switched off.
+	MandatoryReason string `json:"mandatory_reason,omitempty"`
+	Enabled         bool   `json:"enabled"`
 }
 
 // eligible reports whether r's role puts them in spec's email audience.
@@ -37,10 +39,11 @@ func (s *Service) EmailPreferences(r Recipient) ([]EmailPreference, error) {
 			continue
 		}
 		out = append(out, EmailPreference{
-			Event:     spec.Type,
-			Audience:  spec.Audience,
-			Mandatory: spec.EmailMandatory,
-			Enabled:   spec.EmailMandatory || !off[spec.Type],
+			Event:           spec.Type,
+			Audience:        spec.Audience,
+			Mandatory:       spec.EmailMandatory,
+			MandatoryReason: spec.MandatoryReason,
+			Enabled:         spec.EmailMandatory || !off[spec.Type],
 		})
 	}
 	return out, nil

@@ -388,7 +388,7 @@ func TestDemoMode_SendsNothing(t *testing.T) {
 			}))
 			t.Cleanup(hook.Close)
 			allow := true
-			if err := env.IntegrationSettings.SaveWebhook(notify.SaveWebhookInput{Enabled: true, URL: hook.URL, AllowPrivateNetwork: &allow}); err != nil {
+			if _, err := env.IntegrationSettings.SaveWebhook(notify.SaveWebhookInput{Enabled: true, URL: hook.URL, AllowPrivateNetwork: &allow}); err != nil {
 				t.Fatalf("SaveWebhook: %v", err)
 			}
 
