@@ -166,6 +166,8 @@ type MockMailSender struct {
 	LastTo      []string
 	LastSubject string
 	FailErr     error
+	// SendFunc, when set, also receives every successful send.
+	SendFunc func(to []string, subject, body string) error
 }
 
 // Note: 'to' is now correctly typed as []string
@@ -176,6 +178,9 @@ func (m *MockMailSender) Send(to []string, subject, body string) error {
 	m.SentCount++
 	m.LastTo = to
 	m.LastSubject = subject
+	if m.SendFunc != nil {
+		return m.SendFunc(to, subject, body)
+	}
 	return nil
 }
 

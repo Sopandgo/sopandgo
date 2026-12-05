@@ -63,100 +63,113 @@ const (
 	EventNotificationSent             = "notification_sent"
 	EventNotificationFailed           = "notification_failed"
 	EventIntegrationSettingsUpdated   = "integration_settings_updated"
-	EventErrorReportingUpdated        = "error_reporting_settings_updated"
-	EventErrorReportingTestSent       = "error_reporting_test_sent"
-	EventTwoFactorEnabled             = "two_factor_enabled"
-	EventTwoFactorDisabled            = "two_factor_disabled"
-	EventTwoFactorReset               = "two_factor_reset"
-	EventTwoFactorRecoveryCodesIssued = "two_factor_recovery_codes_generated"
-	EventTwoFactorRecoveryCodeUsed    = "two_factor_recovery_code_used"
-	EventTwoFactorPolicyUpdated       = "two_factor_policy_updated"
-	EventAdminBreakGlassReset         = "admin_break_glass_reset"
-	EventAdminBreakGlassFailed        = "admin_break_glass_failed"
-	EventBrandingUpdated              = "branding_updated"
-	EventBrandingLogoUpdated          = "branding_logo_updated"
-	EventBrandingLogoRemoved          = "branding_logo_removed"
-	EventBrandingReset                = "branding_reset"
-	EventAuditAnchored                = "audit_anchored"
-	EventAuditAnchorFailed            = "audit_anchor_failed"
-	EventAuditAnchoringEnabled        = "audit_anchoring_enabled"
-	EventAuditAnchoringDisabled       = "audit_anchoring_disabled"
-	EventAuditAnchoringUpdated        = "audit_anchoring_settings_updated"
-	EventIntegrityBaseline            = "integrity_baseline"
-	EventBackupRestored               = "backup_restored"
-	EventAuditEvidenceExported        = "audit_evidence_exported"
+	// Notifications: the worker could not read or write the outbox; an admin
+	// changed routing, resent a delivery or rotated the webhook signing
+	// secret; a user changed which emails they get.
+	EventNotificationWorkerFailed       = "notification_worker_failed"
+	EventNotificationRoutesUpdated      = "notification_routes_updated"
+	EventNotificationResent             = "notification_resent"
+	EventNotificationPreferencesUpdated = "notification_preferences_updated"
+	EventWebhookSigningSecretRotated    = "webhook_signing_secret_rotated"
+	EventErrorReportingUpdated          = "error_reporting_settings_updated"
+	EventErrorReportingTestSent         = "error_reporting_test_sent"
+	EventTwoFactorEnabled               = "two_factor_enabled"
+	EventTwoFactorDisabled              = "two_factor_disabled"
+	EventTwoFactorReset                 = "two_factor_reset"
+	EventTwoFactorRecoveryCodesIssued   = "two_factor_recovery_codes_generated"
+	EventTwoFactorRecoveryCodeUsed      = "two_factor_recovery_code_used"
+	EventTwoFactorPolicyUpdated         = "two_factor_policy_updated"
+	EventAdminBreakGlassReset           = "admin_break_glass_reset"
+	EventAdminBreakGlassFailed          = "admin_break_glass_failed"
+	EventBrandingUpdated                = "branding_updated"
+	EventBrandingLogoUpdated            = "branding_logo_updated"
+	EventBrandingLogoRemoved            = "branding_logo_removed"
+	EventBrandingReset                  = "branding_reset"
+	EventAuditAnchored                  = "audit_anchored"
+	EventAuditAnchorFailed              = "audit_anchor_failed"
+	EventAuditAnchoringEnabled          = "audit_anchoring_enabled"
+	EventAuditAnchoringDisabled         = "audit_anchoring_disabled"
+	EventAuditAnchoringUpdated          = "audit_anchoring_settings_updated"
+	EventIntegrityBaseline              = "integrity_baseline"
+	EventBackupRestored                 = "backup_restored"
+	EventAuditEvidenceExported          = "audit_evidence_exported"
 )
 
 var knownEventTypes = map[string]struct{}{
-	EventSystemRestart:                {},
-	EventIntegrityCheck:               {},
-	EventLogin:                        {},
-	EventLoginFailed:                  {},
-	EventLogout:                       {},
-	EventUserCreated:                  {},
-	EventUserRoleUpdated:              {},
-	EventUserStatusChanged:            {},
-	EventUserPasswordUpdated:          {},
-	EventUserAvatarUpdated:            {},
-	EventUserAvatarRemoved:            {},
-	EventAdminRevokedAllUserSessions:  {},
-	EventSystemGlobalRevocation:       {},
-	EventSOPCreated:                   {},
-	EventSOPArchived:                  {},
-	EventSOPUnarchived:                {},
-	EventSOPVersionCreated:            {},
-	EventSOPVersionStateChanged:       {},
-	EventSOPAcknowledgmentCreated:     {},
-	EventAcknowledgmentAdded:          {},
-	EventAssetAdded:                   {},
-	EventTagCreated:                   {},
-	EventTagAttached:                  {},
-	EventTagDetached:                  {},
-	EventTagRetired:                   {},
-	EventTagRevived:                   {},
-	EventEmailSent:                    {},
-	EventEmailFailed:                  {},
-	EventSmtpSettingsUpdated:          {},
-	EventMailModeUpdated:              {},
-	EventDefaultLocaleUpdated:         {},
-	EventMailTransportUpdated:         {},
-	EventResendSettingsUpdated:        {},
-	EventManualInviteLinkGenerated:    {},
-	EventManualResetLinkGenerated:     {},
-	EventBackupExported:               {},
-	EventBackupImportValidated:        {},
-	EventBackupApplyStaged:            {},
-	EventBackupS3Uploaded:             {},
-	EventBackupS3Failed:               {},
-	EventBackupS3SettingsUpdated:      {},
-	EventSOPVersionPDFArtifactCreated: {},
-	EventSOPFavoriteAdded:             {},
-	EventSOPFavoriteRemoved:           {},
-	EventNotificationSent:             {},
-	EventNotificationFailed:           {},
-	EventIntegrationSettingsUpdated:   {},
-	EventErrorReportingUpdated:        {},
-	EventErrorReportingTestSent:       {},
-	EventTwoFactorEnabled:             {},
-	EventTwoFactorDisabled:            {},
-	EventTwoFactorReset:               {},
-	EventTwoFactorRecoveryCodesIssued: {},
-	EventTwoFactorRecoveryCodeUsed:    {},
-	EventTwoFactorPolicyUpdated:       {},
-	EventAdminBreakGlassReset:         {},
-	EventAdminBreakGlassFailed:        {},
-	EventBrandingUpdated:              {},
-	EventBrandingLogoUpdated:          {},
-	EventBrandingLogoRemoved:          {},
-	EventBrandingReset:                {},
-	EventAuditAnchored:                {},
-	EventAuditAnchorFailed:            {},
-	EventAuditAnchoringEnabled:        {},
-	EventAuditAnchoringDisabled:       {},
-	EventAuditAnchoringUpdated:        {},
-	EventIntegrityBaseline:            {},
-	EventBackupRestored:               {},
-	EventAuditEvidenceExported:        {},
+	EventSystemRestart:                  {},
+	EventIntegrityCheck:                 {},
+	EventLogin:                          {},
+	EventLoginFailed:                    {},
+	EventLogout:                         {},
+	EventUserCreated:                    {},
+	EventUserRoleUpdated:                {},
+	EventUserStatusChanged:              {},
+	EventUserPasswordUpdated:            {},
+	EventUserAvatarUpdated:              {},
+	EventUserAvatarRemoved:              {},
+	EventAdminRevokedAllUserSessions:    {},
+	EventSystemGlobalRevocation:         {},
+	EventSOPCreated:                     {},
+	EventSOPArchived:                    {},
+	EventSOPUnarchived:                  {},
+	EventSOPVersionCreated:              {},
+	EventSOPVersionStateChanged:         {},
+	EventSOPAcknowledgmentCreated:       {},
+	EventAcknowledgmentAdded:            {},
+	EventAssetAdded:                     {},
+	EventTagCreated:                     {},
+	EventTagAttached:                    {},
+	EventTagDetached:                    {},
+	EventTagRetired:                     {},
+	EventTagRevived:                     {},
+	EventEmailSent:                      {},
+	EventEmailFailed:                    {},
+	EventSmtpSettingsUpdated:            {},
+	EventMailModeUpdated:                {},
+	EventDefaultLocaleUpdated:           {},
+	EventMailTransportUpdated:           {},
+	EventResendSettingsUpdated:          {},
+	EventManualInviteLinkGenerated:      {},
+	EventManualResetLinkGenerated:       {},
+	EventBackupExported:                 {},
+	EventBackupImportValidated:          {},
+	EventBackupApplyStaged:              {},
+	EventBackupS3Uploaded:               {},
+	EventBackupS3Failed:                 {},
+	EventBackupS3SettingsUpdated:        {},
+	EventSOPVersionPDFArtifactCreated:   {},
+	EventSOPFavoriteAdded:               {},
+	EventSOPFavoriteRemoved:             {},
+	EventNotificationSent:               {},
+	EventNotificationFailed:             {},
+	EventIntegrationSettingsUpdated:     {},
+	EventNotificationWorkerFailed:       {},
+	EventNotificationRoutesUpdated:      {},
+	EventNotificationResent:             {},
+	EventNotificationPreferencesUpdated: {},
+	EventWebhookSigningSecretRotated:    {},
+	EventErrorReportingUpdated:          {},
+	EventErrorReportingTestSent:         {},
+	EventTwoFactorEnabled:               {},
+	EventTwoFactorDisabled:              {},
+	EventTwoFactorReset:                 {},
+	EventTwoFactorRecoveryCodesIssued:   {},
+	EventTwoFactorRecoveryCodeUsed:      {},
+	EventTwoFactorPolicyUpdated:         {},
+	EventAdminBreakGlassReset:           {},
+	EventAdminBreakGlassFailed:          {},
+	EventBrandingUpdated:                {},
+	EventBrandingLogoUpdated:            {},
+	EventBrandingLogoRemoved:            {},
+	EventBrandingReset:                  {},
+	EventAuditAnchored:                  {},
+	EventAuditAnchorFailed:              {},
+	EventAuditAnchoringEnabled:          {},
+	EventAuditAnchoringDisabled:         {},
+	EventAuditAnchoringUpdated:          {},
+	EventIntegrityBaseline:              {},
+	EventBackupRestored:                 {},
+	EventAuditEvidenceExported:          {},
 }
 
 var knownEntityTypes = map[string]struct{}{

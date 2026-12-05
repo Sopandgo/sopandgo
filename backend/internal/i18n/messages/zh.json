@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "审计锚定失败",
   "notify.anchoring_changed.title": "审计锚定设置已更改",
   "notify.backup_restored.title": "已恢复备份：审计日志已被替换",
-  "notify.backup_restored.message": "一次备份恢复替换了审计日志。{archive_tip} 之后（至 {old_tip}）的记录已被替换。完整性检查会列出恢复前的锚定以供审查。"
+  "notify.backup_restored.message": "一次备份恢复替换了审计日志。{archive_tip} 之后（至 {old_tip}）的记录已被替换。完整性检查会列出恢复前的锚定以供审查。",
+  "mail.rc.subject": "待审核：{title}（版本 {version}）",
+  "mail.rc.body": "{name}，您好：\n\n{title} 版本 {version} 已可供您审核。\n\n查看更改：\n{url}\n",
+  "mail.rejected.subject": "已驳回：{title}（版本 {version}）",
+  "mail.rejected.body": "{name}，您好：\n\n您提交的 {title} 版本 {version} 已被驳回。\n\n原因：\n{reason}\n\n打开该版本：\n{url}\n",
+  "mail.alert.subject": "{app_name}：{title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n此提醒由 {app_name} 发送给管理员。管理员可在 设置 → 通知 中选择哪些提醒通过邮件发送。\n",
+  "notify.view_sop": "查看 SOP",
+  "notify.context.version": "版本 {version}",
+  "notify.context.actor": "操作人：{actor}",
+  "notify.preview.sample_reason": "示例原因：安全部分缺少一个步骤。",
+  "notify.preview.sample_detail": "示例：无法连接服务器（连接被拒绝）。"
 }

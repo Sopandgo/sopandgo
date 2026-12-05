@@ -1,11 +1,11 @@
 <script lang="ts">
+    import { resolve } from '$app/paths';
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
     import IntegrationChannelCard from '#lib/components/IntegrationChannelCard.svelte';
     import { WebhookIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
-    import type { IntegrationEvent } from '#lib/sdk/types.js';
 
     let { data, form }: { data: any; form: any } = $props();
 
@@ -23,21 +23,16 @@
         return r?.channel === channel ? r : undefined;
     }
 
-    const eventLabels: Record<IntegrationEvent, string> = {
-        sop_published: m.notify_event_published(),
-        sop_rc: m.notify_event_rc(),
-        sop_rejected: m.notify_event_rejected(),
-        backup_s3_failed: m.notify_event_backup(),
-        integrity_check_failed: m.notify_event_integrity(),
-        break_glass_used: m.notify_event_break_glass(),
-        audit_anchor_failed: m.notify_event_anchor_failed(),
-        audit_anchoring_changed: m.notify_event_anchoring_changed(),
-        backup_restored: m.notify_event_backup_restored()
-    };
+    // The private-network toggles follow the saved value after each reload.
+    let gotifyPrivate = $state(false);
+    let webhookPrivate = $state(false);
+    $effect(() => {
+        gotifyPrivate = integrations?.gotify?.allow_private_network ?? false;
+        webhookPrivate = integrations?.webhook?.allow_private_network ?? false;
+    });
 
-    const knownEvents = $derived(
-        (integrations?.known_events as IntegrationEvent[] | undefined) ??
-            (Object.keys(eventLabels) as IntegrationEvent[])
+    const rotateResult = $derived(
+        form?.rotateSigning as { error?: string; ok?: boolean; secret?: string } | undefined
     );
 </script>
 
@@ -57,6 +52,10 @@
                 <code class="text-xs bg-base-200 px-1 rounded">SECRET_ENCRYPTION_KEY</code>
                 {m.settings_integrations_after()}
             </p>
+            <p class="text-sm text-base-content/70">
+                {m.settings_integrations_routes_hint()}
+                <a class="link" href={resolve('admin/settings/notifications')}>{m.settings_notifications()}</a>
+            </p>
             {#if integrations && !integrations.encryption_key_set}
                 <Alert
                     type="error"
@@ -70,8 +69,6 @@
         channelKey="slack"
         title={m.settings_slack()}
         channel={integrations?.slack}
-        {knownEvents}
-        {eventLabels}
         enableLabel={m.settings_slack_enable()}
         saveLabel={m.settings_save_slack()}
         saveAction="saveSlack"
@@ -102,8 +99,6 @@
         channelKey="gotify"
         title={m.settings_gotify()}
         channel={integrations?.gotify}
-        {knownEvents}
-        {eventLabels}
         enableLabel={m.settings_gotify_enable()}
         saveLabel={m.settings_save_gotify()}
         saveAction="saveGotify"
@@ -138,6 +133,24 @@
                         : m.common_required()}
                 />
             </label>
+            <label class="flex cursor-pointer items-start justify-between gap-3">
+                <span class="flex flex-col gap-0.5">
+                    <span class="text-sm font-medium">{m.settings_allow_private_network()}</span>
+                    <span class="text-xs text-base-content/70">{m.settings_allow_private_network_help()}</span>
+                </span>
+                <span class="flex shrink-0 items-center gap-2 text-sm">
+                    <!-- The word repeats the toggle's state for sighted users; the checkbox conveys it to assistive tech. -->
+                    <span class="text-base-content/70" aria-hidden="true">
+                        {gotifyPrivate ? m.settings_integration_on() : m.settings_integration_off()}
+                    </span>
+                    <input
+                        type="checkbox"
+                        name="allow_private_network"
+                        class="toggle toggle-success"
+                        bind:checked={gotifyPrivate}
+                    />
+                </span>
+            </label>
         {/snippet}
     </IntegrationChannelCard>
 
@@ -145,8 +158,6 @@
         channelKey="webhook"
         title={m.settings_webhook()}
         channel={integrations?.webhook}
-        {knownEvents}
-        {eventLabels}
         enableLabel={m.settings_webhook_enable()}
         saveLabel={m.settings_save_webhook()}
         saveAction="saveWebhook"
@@ -154,15 +165,12 @@
         saveResult={saveWebhookResult}
         testResult={testWebhookResult}
         toggleResult={toggleResult('webhook')}
+        openWhen={Boolean(rotateResult)}
         savedMessage={m.settings_webhook_saved()}
         testSentMessage={m.settings_webhook_test_sent()}
     >
         {#snippet description()}
-            <p>
-                {m.settings_webhook_lead()}<code class="font-mono text-xs">event</code>,
-                <code class="font-mono text-xs">occurred_at</code>, <code class="font-mono text-xs">title</code>,
-                <code class="font-mono text-xs">message</code>{m.settings_webhook_mid()} <code class="font-mono text-xs">-</code> {m.settings_webhook_tail()}
-            </p>
+            <p>{m.settings_webhook_description()}</p>
         {/snippet}
         {#snippet fields()}
             <label class="flex flex-col gap-1.5">
@@ -188,6 +196,45 @@
                         : m.common_optional()}
                 />
             </label>
+            <label class="flex cursor-pointer items-start justify-between gap-3">
+                <span class="flex flex-col gap-0.5">
+                    <span class="text-sm font-medium">{m.settings_allow_private_network()}</span>
+                    <span class="text-xs text-base-content/70">{m.settings_allow_private_network_help()}</span>
+                </span>
+                <span class="flex shrink-0 items-center gap-2 text-sm">
+                    <!-- The word repeats the toggle's state for sighted users; the checkbox conveys it to assistive tech. -->
+                    <span class="text-base-content/70" aria-hidden="true">
+                        {webhookPrivate ? m.settings_integration_on() : m.settings_integration_off()}
+                    </span>
+                    <input
+                        type="checkbox"
+                        name="allow_private_network"
+                        class="toggle toggle-success"
+                        bind:checked={webhookPrivate}
+                    />
+                </span>
+            </label>
+            <div class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 p-4">
+                <span class="text-sm font-medium">{m.settings_webhook_signing()}</span>
+                <span class="text-xs text-base-content/70">
+                    {integrations?.webhook?.signing_secret_configured
+                        ? m.settings_webhook_signing_on()
+                        : m.settings_webhook_signing_off()}
+                </span>
+                {#if rotateResult?.error}
+                    <Alert type="error" message={rotateResult.error} />
+                {:else if rotateResult?.secret}
+                    <Alert type="success" message={m.settings_webhook_signing_shown_once()} />
+                    <code class="break-all rounded-box bg-base-200 p-2 font-mono text-xs">{rotateResult.secret}</code>
+                {/if}
+                <div>
+                    <button type="submit" formaction="?/rotateSigning" class="btn btn-sm">
+                        {integrations?.webhook?.signing_secret_configured
+                            ? m.settings_webhook_signing_rotate()
+                            : m.settings_webhook_signing_create()}
+                    </button>
+                </div>
+            </div>
         {/snippet}
     </IntegrationChannelCard>
 </div>

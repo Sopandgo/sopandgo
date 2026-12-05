@@ -16,7 +16,6 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
 	"github.com/sopandgo/sopandgo/backend/internal/errreport"
-	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/pdfgen"
@@ -188,11 +187,7 @@ func main() {
 	s3Settings := backup.NewS3SettingsStore(store.DB, encKey)
 	s3Scheduler := backup.NewS3Scheduler(backupService, s3Settings, s3Settings.OpenObjectStore, auditLogger)
 	s3Scheduler.SetOnFailure(func(c context.Context, failErr error) {
-		notifyService.Dispatch(c, notify.Event{
-			Type:    notify.EventBackupS3Failed,
-			Title:   i18n.T(i18n.ReadDefaultLocale(store.DB), "notify.backup_failed.title", nil),
-			Message: failErr.Error(),
-		})
+		notifyService.Emit(c, notify.Event{Type: notify.EventBackupS3Failed, Detail: failErr.Error()})
 	})
 	if s3Cfg, err := s3Scheduler.LoadSaved(); err != nil {
 		log.Printf("WARNING: S3 backups stay off until the settings are saved again: %v", err)
@@ -218,38 +213,19 @@ func main() {
 	// External anchoring of the audit chain: configured under Settings → Backup.
 	anchorService := anchor.NewService(anchor.NewStore(store.DB, encKey), auditLogger, s3Settings.OpenObjectStore, nil)
 	anchorService.SetOnFailure(func(c context.Context, failErr error) {
-		notifyService.Dispatch(c, notify.Event{
-			Type:    notify.EventAuditAnchorFailed,
-			Title:   i18n.T(i18n.ReadDefaultLocale(store.DB), "notify.anchor_failed.title", nil),
-			Message: failErr.Error(),
-		})
+		notifyService.Emit(c, notify.Event{Type: notify.EventAuditAnchorFailed, Detail: failErr.Error()})
 	})
 	anchorService.SetOnChange(func(c context.Context, n anchor.Notice) {
-		notifyService.Dispatch(c, notify.Event{
-			Type:    notify.EventAuditAnchoringChanged,
-			Title:   i18n.T(i18n.ReadDefaultLocale(store.DB), "notify.anchoring_changed.title", nil),
-			Message: n.Message,
-			Extra:   map[string]any{"audit_event": n.Event},
+		notifyService.Emit(c, notify.Event{
+			Type:   notify.EventAuditAnchoringChanged,
+			Detail: n.Message,
+			Extra:  map[string]any{"audit_event": n.Event},
 		})
 	})
 	if err := anchorService.Load(); err != nil {
 		log.Printf("WARNING: audit anchoring stays off until its settings are saved again: %v", err)
 	} else if st, _ := anchorService.Status(); st.Enabled {
 		log.Printf("audit anchoring enabled: tsa=%s interval=%s", st.TSAURL, st.Interval)
-	}
-	if restoreRecord != nil {
-		locale := i18n.ReadDefaultLocale(store.DB)
-		notifyService.Dispatch(ctx, notify.Event{
-			Type:  notify.EventBackupRestored,
-			Title: i18n.T(locale, "notify.backup_restored.title", nil),
-			Message: i18n.T(locale, "notify.backup_restored.message", map[string]string{
-				"archive_tip": fmt.Sprintf("%d", restoreRecord.ArchiveTipID),
-				"old_tip":     fmt.Sprintf("%d", restoreRecord.OldTipID),
-			}),
-			Extra: map[string]any{"restore": restoreRecord},
-		})
-		// Anchor the restored chain right away.
-		anchorService.TriggerSoon()
 	}
 
 	// Branding: the organization's name also fills {app_name} in emails and notifications.
@@ -288,10 +264,32 @@ func main() {
 	apiServer := api.New(config, auditLogger, authService, sopService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
 	apiServer.SetAuditAnchoring(anchorService)
 	apiServer.SetErrorReporting(errorReporting)
+	// After api.New, so routing knows users, email and demo mode.
+	if restoreRecord != nil {
+		// Notices still queued in the backup describe a past that was just
+		// replaced: don't send them.
+		if n, err := notifyService.CancelPending("backup_restored"); err != nil {
+			log.Printf("WARNING: could not cancel queued notifications after the restore: %v", err)
+		} else if n > 0 {
+			log.Printf("cancelled %d queued notifications from before the restore", n)
+		}
+		notifyService.Emit(ctx, notify.Event{
+			Type: notify.EventBackupRestored,
+			Params: map[string]string{
+				"archive_tip": fmt.Sprintf("%d", restoreRecord.ArchiveTipID),
+				"old_tip":     fmt.Sprintf("%d", restoreRecord.OldTipID),
+			},
+			Extra: map[string]any{"restore": restoreRecord},
+		})
+		// Anchor the restored chain right away.
+		anchorService.TriggerSoon()
+	}
 	log.Println("backend initialized successfully")
 
 	go s3Scheduler.Start(ctx)
 	go anchorService.Start(ctx)
+	// Delivers queued notifications: every minute, and right after each event.
+	notifyService.Start(ctx, time.Minute)
 
 	// Run the HTTP server in a separate goroutine so it doesn't block the main thread.
 	// This allows the main thread to listen for the shutdown signal below.

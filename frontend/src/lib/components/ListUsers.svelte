@@ -10,15 +10,18 @@
     import { MailIcon, CheckIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { getLocale } from '#lib/paraglide/runtime.js';
+    import { eventLabel } from '#lib/notifications.js';
 
     interface Props {
         items?: User[] | null;
         currentUserId?: string | null;
         mailMode?: 'smtp' | 'manual_links';
         form?: any;
+        /** Emails each user switched off, keyed by user ID. */
+        optOuts?: Record<string, string[]>;
     }
 
-    let { items = [], currentUserId = null, mailMode = 'smtp', form = null }: Props = $props();
+    let { items = [], currentUserId = null, mailMode = 'smtp', form = null, optOuts = {} }: Props = $props();
 
     let users = $derived(items ?? []);
 
@@ -95,6 +98,11 @@
                             <div class="text-xs text-base-content/70">
                                 {m.common_created({ when: new Date(user.created_at).toLocaleString(getLocale()) })}
                             </div>
+                            {#if optOuts[user.id]?.length}
+                                <div class="text-xs text-base-content/70">
+                                    {m.users_email_opt_outs({ events: optOuts[user.id].map(eventLabel).join(', ') })}
+                                </div>
+                            {/if}
                         </div>
                     </div>
 

@@ -1,12 +1,10 @@
 package notify
 
-import (
-	"strings"
-	"time"
-)
+import "time"
 
-// Notification event types (subscription keys). Distinct from audit event_type strings
-// where useful; lifecycle hooks map domain actions onto these.
+// Notification event types. The catalogue (catalog.go) says, for each one,
+// how severe it is, who receives it by email and whether that email can be
+// switched off.
 const (
 	EventSOPPublished         = "sop_published"
 	EventSOPRC                = "sop_rc"
@@ -20,101 +18,38 @@ const (
 	EventAuditAnchorFailed     = "audit_anchor_failed"
 	EventAuditAnchoringChanged = "audit_anchoring_changed"
 	EventBackupRestored        = "backup_restored"
-	EventTest                  = "test"
+	// EventTest is an admin's test ping. It is never routed or stored.
+	EventTest = "test"
 )
 
-// KnownEvents lists all subscribable event types (excluding test).
-var KnownEvents = []string{
-	EventSOPPublished,
-	EventSOPRC,
-	EventSOPRejected,
-	EventBackupS3Failed,
-	EventIntegrityCheckFailed,
-	EventBreakGlassUsed,
-	EventAuditAnchorFailed,
-	EventAuditAnchoringChanged,
-	EventBackupRestored,
-}
-
-var knownEventSet = map[string]struct{}{
-	EventSOPPublished:          {},
-	EventSOPRC:                 {},
-	EventSOPRejected:           {},
-	EventBackupS3Failed:        {},
-	EventIntegrityCheckFailed:  {},
-	EventBreakGlassUsed:        {},
-	EventAuditAnchorFailed:     {},
-	EventAuditAnchoringChanged: {},
-	EventBackupRestored:        {},
-	EventTest:                  {},
-}
-
-// DefaultSOPEvents is the default subscription for Slack (lifecycle only).
-const DefaultSOPEvents = "sop_published,sop_rc,sop_rejected"
-
-// DefaultAllEvents includes lifecycle and ops alerts.
-const DefaultAllEvents = "sop_published,sop_rc,sop_rejected,backup_s3_failed,integrity_check_failed,break_glass_used,audit_anchor_failed,audit_anchoring_changed,backup_restored"
-
-// Event is a channel-agnostic notification payload.
+// Event is what happened, in data rather than prose: each channel renders
+// it in the language its recipient needs (see render.go). The fields are
+// snapshotted into the outbox when the event is emitted.
 type Event struct {
-	Type       string         `json:"event"`
-	Title      string         `json:"title"`
-	Message    string         `json:"message"`
-	URL        string         `json:"url,omitempty"`
-	SOPID      string         `json:"sop_id,omitempty"`
-	VersionID  string         `json:"version_id,omitempty"`
-	Version    int            `json:"version,omitempty"`
-	ActorID    string         `json:"actor_id,omitempty"`
-	ActorName  string         `json:"actor,omitempty"`
-	OccurredAt time.Time      `json:"occurred_at"`
-	Extra      map[string]any `json:"extra,omitempty"`
-}
+	Type       string    `json:"event"`
+	OccurredAt time.Time `json:"occurred_at"`
 
-// IsKnownEvent reports whether t is a valid notification event type.
-func IsKnownEvent(t string) bool {
-	_, ok := knownEventSet[t]
-	return ok
-}
+	// SOP lifecycle.
+	SOPID         string `json:"sop_id,omitempty"`
+	SOPTitle      string `json:"sop_title,omitempty"`
+	VersionID     string `json:"version_id,omitempty"`
+	Version       int    `json:"version,omitempty"`
+	ChangeSummary string `json:"change_summary,omitempty"`
+	Reason        string `json:"reason,omitempty"`
+	// AuthorID is who created the version; a rejection is emailed to them.
+	AuthorID string `json:"author_id,omitempty"`
+	URL      string `json:"url,omitempty"`
 
-// ParseEventsCSV splits a comma-separated event list, validates known types, and returns unique ordered values.
-func ParseEventsCSV(raw string) ([]string, error) {
-	parts := strings.Split(raw, ",")
-	seen := make(map[string]struct{})
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		e := strings.TrimSpace(p)
-		if e == "" {
-			continue
-		}
-		if e == EventTest {
-			continue // test is never a stored subscription
-		}
-		if !IsKnownEvent(e) {
-			return nil, ErrInvalidEvent
-		}
-		if _, ok := seen[e]; ok {
-			continue
-		}
-		seen[e] = struct{}{}
-		out = append(out, e)
-	}
-	return out, nil
-}
+	// ActorID did what caused the event. They are never emailed about it.
+	ActorID   string `json:"actor_id,omitempty"`
+	ActorName string `json:"actor,omitempty"`
 
-// EventsCSV joins event types for storage.
-func EventsCSV(events []string) string {
-	return strings.Join(events, ",")
-}
-
-// Subscribes reports whether csv includes eventType (or EventTest always matches for tests via separate path).
-func Subscribes(csv, eventType string) bool {
-	if eventType == EventTest {
-		return true
-	}
-	for _, e := range strings.Split(csv, ",") {
-		if strings.TrimSpace(e) == eventType {
-			return true
-		}
-	}
-	return false
+	// Detail is free text for an ops alert, such as the error a backup ran
+	// into. It is shown as written, in whatever language produced it.
+	Detail string `json:"detail,omitempty"`
+	// Params fill the placeholders of the event's catalogue message
+	// (for example the counts of an integrity check).
+	Params map[string]string `json:"params,omitempty"`
+	// Extra is passed through to the webhook envelope unchanged.
+	Extra map[string]any `json:"extra,omitempty"`
 }

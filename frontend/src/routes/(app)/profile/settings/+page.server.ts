@@ -3,6 +3,8 @@ import * as m from '#lib/paraglide/messages.js';
 import { cookieName as localeCookieName, isLocale } from '#lib/paraglide/runtime.js';
 import { isDemoReadOnlyError } from '#lib/demo.js';
 import { isThemePreference, themeCookieMaxAge, themeCookieName } from '#lib/theme.js';
+import { NOTIFICATION_EVENTS } from '#lib/notifications.js';
+import type { NotificationEvent } from '#lib/sdk/types.js';
 import type { Actions, PageServerLoad } from './$types';
 
 /** Matches the backend limit; the cropper exports far less. */
@@ -37,13 +39,17 @@ export const load: PageServerLoad = async ({ locals }) => {
     if (!locals.user) {
         throw redirect(303, '/login');
     }
-    let twoFactor = null;
-    try {
-        twoFactor = await locals.api.auth.getTwoFactorStatus();
-    } catch (err) {
-        console.error('Two-factor status failed:', err);
-    }
-    return { user: locals.user, twoFactor };
+    const [twoFactor, emailPreferences] = await Promise.all([
+        locals.api.auth.getTwoFactorStatus().catch((err) => {
+            console.error('Two-factor status failed:', err);
+            return null;
+        }),
+        locals.api.auth.getNotificationPreferences().catch((err) => {
+            console.error('Notification preferences failed:', err);
+            return null;
+        })
+    ]);
+    return { user: locals.user, twoFactor, emailPreferences };
 };
 
 export const actions: Actions = {
@@ -204,6 +210,22 @@ export const actions: Actions = {
         } catch (err) {
             return fail(400, { regenerateRecoveryCodes: { error: twoFactorMessage(err) } });
         }
+    },
+
+    setEmailPreference: async ({ locals, request }) => {
+        const fd = await request.formData();
+        const event = String(fd.get('event') ?? '') as NotificationEvent;
+        if (!NOTIFICATION_EVENTS.includes(event)) {
+            return fail(400, { setEmailPreference: { event, error: 'invalid' } });
+        }
+        try {
+            await locals.api.auth.updateNotificationPreference(event, fd.get('enabled') === 'on');
+        } catch (err) {
+            if (isDemoReadOnlyError(err)) return fail(403, { setEmailPreference: { event, error: 'demo' } });
+            console.error('Notification preference update failed:', err);
+            return fail(400, { setEmailPreference: { event, error: 'failed' } });
+        }
+        return { setEmailPreference: { event, ok: true, error: null } };
     },
 
     signOutOthers: async ({ locals }) => {

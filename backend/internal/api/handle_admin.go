@@ -88,16 +88,14 @@ func (s *Server) handleAdminIntegrity(w http.ResponseWriter, r *http.Request) {
 	s.writeAudit(audit.EventIntegrityCheck, audit.EntitySystem, audit.EntitySystem, &actorID, extendedReport)
 
 	if !systemOK && s.notifyService != nil {
-		locale := s.orgLocale()
-		s.notifyService.Dispatch(r.Context(), notify.Event{
-			Type:  notify.EventIntegrityCheckFailed,
-			Title: i18n.T(locale, "notify.integrity.title", nil),
-			Message: i18n.T(locale, "notify.integrity.message", map[string]string{
+		s.notifyService.Emit(r.Context(), notify.Event{
+			Type: notify.EventIntegrityCheckFailed,
+			Params: map[string]string{
 				"versions": fmt.Sprintf("%d", sopReport.Versions.Invalid),
 				"assets":   fmt.Sprintf("%d", sopReport.Assets.Invalid),
 				"audit":    fmt.Sprintf("%d", auditReport.Invalid),
 				"anchors":  fmt.Sprintf("%d", anchorProblems),
-			}),
+			},
 			ActorID: actorID,
 			Extra: map[string]any{
 				"versions_invalid": sopReport.Versions.Invalid,

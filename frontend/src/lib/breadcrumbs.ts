@@ -65,6 +65,8 @@ export function breadcrumbsFor(routeId: string | null, data: CrumbData): Crumb[]
 			return [settings, { label: m.settings_email() }];
 		case '/admin/settings/integrations':
 			return [settings, { label: m.settings_integrations() }];
+		case '/admin/settings/notifications':
+			return [settings, { label: m.settings_notifications() }];
 		case '/admin/settings/backup':
 			return [settings, { label: m.nav_backup() }];
 		case '/admin/settings/anchoring':

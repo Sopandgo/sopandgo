@@ -16,7 +16,6 @@ import (
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
-	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/secrets"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
@@ -29,6 +28,8 @@ func runCommand(name string, args []string) int {
 	switch name {
 	case "recover-admin":
 		return recoverAdmin(args, os.Stdin, os.Stdout, os.Stderr)
+	case "notify":
+		return notifyCommand(args, os.Stdout, os.Stderr)
 	case "help", "-h", "--help":
 		printUsage(os.Stdout)
 		return 0
@@ -44,12 +45,18 @@ func printUsage(w io.Writer) {
   sopandgo                                  start the server
   sopandgo recover-admin --list             list admin accounts
   sopandgo recover-admin --email <email>    reset a locked-out admin's sign-in
+  sopandgo notify plan --event <type> [--version <id>] [--json]
+                                            show who an event would reach and why
 
 recover-admin removes the admin's two-factor authentication and recovery codes,
 sets a temporary password that must be changed at the next sign-in, reactivates
 the account, signs out every session, and writes admin_break_glass_reset to the
 audit log. Run it inside the sopandgo container; DATA_DIR must point at the
 live data directory.
+
+notify plan sends nothing. It prints, for one event, every delivery (channel,
+recipient, language, reason) and everyone skipped with the reason, using the
+live settings. Lifecycle events need a version ID; others use sample details.
 `)
 }
 
@@ -129,7 +136,7 @@ func recoverAdmin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 		return 1
 	}
 
-	alertBreakGlass(store, auditLogger, encKey, res, bg)
+	alertBreakGlass(store, auditLogger, authService, encKey, res, bg)
 
 	fmt.Fprintln(stdout)
 	fmt.Fprintf(stdout, "Reset %s.\n", res.Email)
@@ -195,25 +202,25 @@ func breakGlassContext() auth.BreakGlassContext {
 	return bg
 }
 
-// alertBreakGlass tells the configured integrations that break-glass was used,
-// so a legitimate or hostile run does not go unnoticed. It is best effort:
-// a failed delivery is audited as notification_failed and the reset stands.
-func alertBreakGlass(store *storage.Storage, auditLogger *audit.Logger, encKey []byte, res *auth.BreakGlassResult, bg auth.BreakGlassContext) {
-	notifier := notify.NewService(notify.NewSettingsStore(store.DB, encKey), auditLogger)
-	locale := i18n.ReadDefaultLocale(store.DB)
+// alertBreakGlass tells admins and the configured channels that break-glass
+// was used, so a legitimate or hostile run does not go unnoticed. It queues
+// the alert like the server does, then delivers it right away. It is best
+// effort: a failed delivery is audited and retried by the server's worker,
+// and the reset stands.
+func alertBreakGlass(store *storage.Storage, auditLogger *audit.Logger, authService *auth.Service, encKey []byte, res *auth.BreakGlassResult, bg auth.BreakGlassContext) {
+	notifier := cliNotifier(store, auditLogger, authService, encKey)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	notifier.Dispatch(ctx, notify.Event{
-		Type:  notify.EventBreakGlassUsed,
-		Title: i18n.T(locale, "notify.break_glass.title", nil),
-		Message: i18n.T(locale, "notify.break_glass.message", map[string]string{
-			"email":    res.Email,
-			"hostname": bg.Hostname,
-		}),
+	notifier.Emit(ctx, notify.Event{
+		Type:   notify.EventBreakGlassUsed,
+		Params: map[string]string{"email": res.Email, "hostname": bg.Hostname},
 		Extra: map[string]any{
 			"user_id":          res.UserID,
 			"reactivated":      res.Reactivated,
 			"sessions_revoked": res.SessionsRevoked,
 		},
 	})
+	if _, err := notifier.DeliverDue(ctx); err != nil {
+		fmt.Fprintln(os.Stderr, "warning: break-glass alert queued but not delivered yet:", err)
+	}
 }

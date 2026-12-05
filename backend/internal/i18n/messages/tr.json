@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Denetim sabitleme başarısız oldu",
   "notify.anchoring_changed.title": "Denetim sabitleme ayarları değiştirildi",
   "notify.backup_restored.title": "Yedek geri yüklendi: denetim günlüğü değiştirildi",
-  "notify.backup_restored.message": "Bir geri yükleme denetim günlüğünü değiştirdi. {archive_tip} sonrasındaki kayıtlar ({old_tip} dahil) değiştirildi. Bütünlük kontrolü, geri yüklemeden önce alınan sabitlemeleri inceleme için listeler."
+  "notify.backup_restored.message": "Bir geri yükleme denetim günlüğünü değiştirdi. {archive_tip} sonrasındaki kayıtlar ({old_tip} dahil) değiştirildi. Bütünlük kontrolü, geri yüklemeden önce alınan sabitlemeleri inceleme için listeler.",
+  "mail.rc.subject": "İncelemeye hazır: {title} (sürüm {version})",
+  "mail.rc.body": "Merhaba {name},\n\n{title} sürüm {version} incelemeniz için hazır.\n\nDeğişiklikleri inceleyin:\n{url}\n",
+  "mail.rejected.subject": "Reddedildi: {title} (sürüm {version})",
+  "mail.rejected.body": "Merhaba {name},\n\n{title} için hazırladığınız sürüm {version} reddedildi.\n\nGerekçe:\n{reason}\n\nSürümü açın:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} bu uyarıyı yöneticilerine gönderir. Hangi uyarıların e-postayla gideceğini yöneticiler Ayarlar → Bildirimler bölümünde seçer.\n",
+  "notify.view_sop": "SOP'yi görüntüle",
+  "notify.context.version": "Sürüm {version}",
+  "notify.context.actor": "İşlemi yapan: {actor}",
+  "notify.preview.sample_reason": "Örnek gerekçe: güvenlik bölümünde bir adım eksik.",
+  "notify.preview.sample_detail": "Örnek: sunucuya ulaşılamadı (bağlantı reddedildi)."
 }

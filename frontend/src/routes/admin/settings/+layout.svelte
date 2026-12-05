@@ -17,6 +17,10 @@
         pathname === '/admin/settings/integrations' ||
             pathname.startsWith('/admin/settings/integrations/')
     );
+    const notifications = $derived(
+        pathname === '/admin/settings/notifications' ||
+            pathname.startsWith('/admin/settings/notifications/')
+    );
     const errorReporting = $derived(
         pathname === '/admin/settings/error-reporting' ||
             pathname.startsWith('/admin/settings/error-reporting/')
@@ -65,6 +69,15 @@
         aria-current={integrations ? 'page' : undefined}
     >
         {m.settings_integrations()}
+    </a>
+    <a
+        href={resolve('admin/settings/notifications')}
+        class="tab"
+        class:tab-active={notifications}
+        role="tab"
+        aria-current={notifications ? 'page' : undefined}
+    >
+        {m.settings_notifications()}
     </a>
     <a
         href={resolve('admin/settings/error-reporting')}

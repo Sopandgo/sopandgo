@@ -114,6 +114,7 @@ func New(
 		mux:                 http.NewServeMux(),
 	}
 
+	WireNotify(notifyService, authService, mailService, smtpSettings, config.Origin)
 	s.registerRoutes()
 	s.handler = s.mux
 	if config.DemoMode {
@@ -170,6 +171,8 @@ func (s *Server) registerRoutes() {
 	s.handle("DELETE /api/auth/me/avatar", protected(s.handleDeleteMyAvatar))
 	s.handle("GET /api/auth/me", protected(s.handleGetMe))
 	s.handle("GET /api/auth/me/signature-status", protected(s.handleGetMySignatureStatus))
+	s.handle("GET /api/auth/me/notification-preferences", protected(s.handleGetMyNotificationPreferences))
+	s.handle("PUT /api/auth/me/notification-preferences", protected(s.handlePutMyNotificationPreference))
 	// two-factor (self-service). Endpoints that check the password share the login limiter.
 	s.handle("GET /api/auth/me/two-factor", protected(s.handleGetMyTwoFactor))
 	s.handle("POST /api/auth/me/two-factor/setup", loginLimiter.Middleware(protected(s.handleBeginTwoFactorSetup)))
@@ -378,6 +381,31 @@ func (s *Server) registerRoutes() {
 	)
 	s.handle("POST /api/admin/settings/integrations/{channel}/test", protected(
 		s.requireScope(auth.ScopeAdminTools, s.handleAdminPostIntegrationTest)),
+	)
+	s.handle("POST /api/admin/settings/integrations/webhook/signing-secret", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminRotateWebhookSigningSecret)),
+	)
+	// admin / notifications: routing, preview, delivery log, opt-outs
+	s.handle("GET /api/admin/notifications", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminGetNotifications)),
+	)
+	s.handle("PUT /api/admin/notifications", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminPutNotifications)),
+	)
+	s.handle("POST /api/admin/notifications/preview", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminPreviewNotification)),
+	)
+	s.handle("POST /api/admin/notifications/preview/send", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminSendPreviewNotification)),
+	)
+	s.handle("GET /api/admin/notifications/deliveries", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminListDeliveries)),
+	)
+	s.handle("POST /api/admin/notifications/deliveries/{deliveryID}/resend", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminResendDelivery)),
+	)
+	s.handle("GET /api/admin/notifications/opt-outs", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAdminNotificationOptOuts)),
 	)
 	// admin / error reporting (Sentry or GlitchTip)
 	s.handle("GET /api/admin/settings/error-reporting", protected(

@@ -283,7 +283,7 @@ A labelled input, select or textarea: daisyUI `input` / `select` / `textarea` wi
 
 ### Toggle and checkbox
 
-A toggle switches something on or off (a notification channel, a user account); a checkbox picks items from a set (the events a channel sends).
+A toggle switches something on or off (a notification channel, a user account, an email preference); a checkbox picks items from a set (the cells of the routing table on Settings → Notifications).
 
 **Toggle**: `toggle toggle-success`. On is a state, so it takes `success`; off stays neutral. A word sits next to the toggle ("On" / "Off", "active" / "disabled"), so the state never rests on colour alone.
 

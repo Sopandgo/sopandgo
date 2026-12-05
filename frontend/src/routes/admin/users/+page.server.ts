@@ -16,11 +16,15 @@ export const load: PageServerLoad = async ({ locals }) => {
         // Use SDK to list users
         const users = await locals.api.admin.listUsers();
         const smtp = await locals.api.admin.getEmailSettings();
-        return { users, smtp };
+        const optOuts = await locals.api.admin.getNotificationOptOuts().catch((err) => {
+            console.error('Failed to load email opt-outs:', err);
+            return {};
+        });
+        return { users, smtp, optOuts };
     } catch (err) {
         console.error('Failed to load users:', err);
         // Return empty array to prevent page crash while allowing UI to show state
-        return { users: [], smtp: null };
+        return { users: [], smtp: null, optOuts: {} };
     }
 };
 

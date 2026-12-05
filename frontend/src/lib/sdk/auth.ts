@@ -3,6 +3,8 @@ import type { SerializeOptions } from 'cookie';
 import type { Client } from './client';
 import { demoCookieOptions, SESSION_SECONDS, sessionCookieOptions, type DemoRole } from '#lib/demo.js';
 import type {
+    EmailPreference,
+    NotificationEvent,
     TwoFactorChallenge,
     TwoFactorMethod,
     TwoFactorSetup,
@@ -219,6 +221,22 @@ export const auth = (client: Client, event: RequestEvent) => {
             });
             if (res.status === 400) throw new Error('UNSUPPORTED_THEME');
             if (!res.ok) throw new Error('UPDATE_THEME_FAILED');
+        },
+
+        getNotificationPreferences: async (): Promise<EmailPreference[]> => {
+            const res = await client.fetch('/auth/me/notification-preferences', { method: 'GET' });
+            if (!res.ok) throw new Error('NOTIFICATION_PREFERENCES_FETCH_FAILED');
+            const body = (await res.json()) as { preferences: EmailPreference[] };
+            return body.preferences ?? [];
+        },
+
+        updateNotificationPreference: async (event: NotificationEvent, enabled: boolean): Promise<void> => {
+            const res = await client.fetch('/auth/me/notification-preferences', {
+                method: 'PUT',
+                body: { event, enabled }
+            });
+            if (res.status === 400) throw new Error('NOTIFICATION_PREFERENCE_INVALID');
+            if (!res.ok) throw new Error('NOTIFICATION_PREFERENCE_SAVE_FAILED');
         },
 
         updatePassword: async (currentPassword: string, newPassword: string): Promise<void> => {

@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Falha na ancoragem da auditoria",
   "notify.anchoring_changed.title": "Configurações de ancoragem da auditoria alteradas",
   "notify.backup_restored.title": "Backup restaurado: registro de auditoria substituído",
-  "notify.backup_restored.message": "Uma restauração substituiu o registro de auditoria. As entradas após {archive_tip} (até {old_tip}) foram substituídas. A verificação de integridade lista as âncoras anteriores à restauração para revisão."
+  "notify.backup_restored.message": "Uma restauração substituiu o registro de auditoria. As entradas após {archive_tip} (até {old_tip}) foram substituídas. A verificação de integridade lista as âncoras anteriores à restauração para revisão.",
+  "mail.rc.subject": "Pronta para revisão: {title} (versão {version})",
+  "mail.rc.body": "Olá {name},\n\nA versão {version} de {title} está pronta para a sua revisão.\n\nRever as alterações:\n{url}\n",
+  "mail.rejected.subject": "Rejeitada: {title} (versão {version})",
+  "mail.rejected.body": "Olá {name},\n\nA sua versão {version} de {title} foi rejeitada.\n\nMotivo:\n{reason}\n\nAbrir a versão:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\nO {app_name} envia este alerta aos seus administradores. Os administradores escolhem quais alertas são enviados por e-mail em Configurações → Notificações.\n",
+  "notify.view_sop": "Ver SOP",
+  "notify.context.version": "Versão {version}",
+  "notify.context.actor": "Por {actor}",
+  "notify.preview.sample_reason": "Motivo de exemplo: falta um passo na secção de segurança.",
+  "notify.preview.sample_detail": "Exemplo: não foi possível contactar o servidor (ligação recusada)."
 }

@@ -36,6 +36,7 @@ Protected routes expect `Authorization: Bearer <access_token>`. Login/refresh re
 - Branding: `PUT /api/admin/settings/branding` with `{ "name", "primary_light", "primary_dark" }` (empty strings restore the defaults), `DELETE /api/admin/settings/branding` (back to every default in one step), and `POST` / `DELETE /api/admin/settings/branding/logo` (multipart field `file`), admin only. Errors are JSON `{ "error": "<code>" }`: `name_invalid`, `colour_invalid`, `colour_contrast`, `invalid_image`, `image_too_large`, `file_too_large`, `no_logo`. The logo GET returns `image/png` with an `ETag` (the logo hash) and answers `304` to a matching `If-None-Match`. SDK: `branding.get`, `admin.updateBranding`, `admin.resetBranding`, `admin.uploadBrandingLogo`, `admin.removeBrandingLogo`.
 - Error reporting (Sentry or GlitchTip): `GET` / `PUT /api/admin/settings/error-reporting` with `{ "enabled", "dsn", "environment", "browser_enabled" }` (`PUT` answers 204; `GET` adds `updated_at`), and `POST /api/admin/settings/error-reporting/test`, which answers `{ "event_id" }`, `409 not_enabled`, or `502 delivery_failed`. Save errors are `400` with `dsn_required`, `dsn_invalid` or `environment_invalid`. Admin only. SDK: `admin.getErrorReporting`, `admin.updateErrorReporting`, `admin.sendErrorReportingTest`.
 - `GET /api/admin/settings/email` includes `default_locale`. `PATCH /api/admin/settings/default-locale` with `{ "default_locale": "<tag>" }` sets the organization language used for shared notifications and PDF chrome (admin only).
+- Notifications: `GET` / `PUT /api/admin/notifications` (the routing table: `{ "routes": { "<event>": { "<channel>": bool } }, "ops_email" }`), `POST /api/admin/notifications/preview` and `…/preview/send` (`{ "event", "version_id", "channel" }`; lifecycle events need a version, `404` when it is gone), `GET /api/admin/notifications/deliveries?status=&channel=&event=&limit=&offset=` (`{ "deliveries", "total" }`), `POST /api/admin/notifications/deliveries/{deliveryID}/resend` (`409` unless the delivery is dead or cancelled), and `GET /api/admin/notifications/opt-outs`. Channel settings stay under `/api/admin/settings/integrations/{slack,gotify,webhook}`; Gotify and webhook take `allow_private_network`, and `POST …/webhook/signing-secret` returns a new `{ "secret" }` once. Each user reads and sets their own email choices at `GET` / `PUT /api/auth/me/notification-preferences` (`{ "event", "enabled" }`; `400` for a mandatory email or one the user never gets). SDK: `admin.getNotifications`, `admin.updateNotifications`, `admin.previewNotification`, `admin.sendNotificationPreview`, `admin.listDeliveries`, `admin.resendDelivery`, `admin.getNotificationOptOuts`, `admin.rotateWebhookSigningSecret`, `auth.getNotificationPreferences`, `auth.updateNotificationPreference`.
 - **Admin HTTP tools** (users, sessions, integrity, audit anchoring, mail, integrations, error reporting, backups) require the `admin:integrity` scope (admin role). The two audit log endpoints (`GET /api/admin/audit-logs` and `…/options`) require `audit:read`, which admins and auditors hold. Auditors can also use the normal signed-in SOP read surfaces.
 
 ## Common status codes
@@ -50,7 +51,49 @@ Protected routes expect `Authorization: Bearer <access_token>`. Login/refresh re
 | `412` | Encryption key / credentials precondition |
 | `422` | Backup archive validation failed |
 | `429` | Rate limit: strict per address on login/reset/password change, per account on password login after ten failures, general elsewhere. Limits are per visitor address; see [auth architecture](auth-architecture.md) |
-| `502` | Upstream mail/integration failure on test send |
+| `502` | Upstream mail/integration failure on a test or preview send, including a private-network address the channel is not allowed to reach |
 | `503` | PDF disabled or backup maintenance lock |
 
 Exact bodies and query parameters: read the handler and the SDK caller for that route.
+
+## Outgoing webhook
+
+The generic webhook is the one HTTP contract SOPandGO keeps for systems outside it. Each event is a `POST` with `Content-Type: application/json` and this body (schema version 1):
+
+```json
+{
+  "id": "0b6f…",
+  "schema_version": 1,
+  "event": "sop_published",
+  "severity": "info",
+  "occurred_at": "2026-12-05T14:03:11Z",
+  "instance": { "origin": "https://lab.example.org", "name": "Example Lab" },
+  "title": "Published: Water Protocol",
+  "message": "Version 3 is published. Add the rinse step",
+  "url": "https://lab.example.org/sops/…/v/latest",
+  "sop_id": "…",
+  "sop_title": "Water Protocol",
+  "version_id": "…",
+  "version": 3,
+  "actor_id": "…",
+  "actor": "Ada Approver",
+  "extra": {}
+}
+```
+
+- `event` is one of `sop_rc`, `sop_published`, `sop_rejected`, `break_glass_used`, `integrity_check_failed`, `audit_anchor_failed`, `audit_anchoring_changed`, `backup_s3_failed`, `backup_restored`, or `test` from a test button. `severity` is `info`, `warning` or `critical`. Fields that do not apply are left out. `title` and `message` are in the organization language.
+- `id` stays the same when a delivery is retried or resent, so a receiver can drop duplicates.
+- Any 2xx counts as delivered. Anything else, or no answer within the timeout, is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, and then marked failed.
+- New fields may be added within schema version 1. A change that removes or redefines a field raises `schema_version`.
+
+### Verifying the signature
+
+With a signing secret set (Settings → Integrations → Generic HTTP webhook), each request follows [Standard Webhooks](https://www.standardwebhooks.com/):
+
+| Header | Value |
+| --- | --- |
+| `webhook-id` | the envelope's `id` |
+| `webhook-timestamp` | Unix seconds when this attempt was sent |
+| `webhook-signature` | `v1,` + base64(HMAC-SHA256(key, `"{webhook-id}.{webhook-timestamp}.{raw body}"`)), where key is the base64 part of the `whsec_…` secret, decoded |
+
+Compare in constant time against each space-separated signature: for 24 hours after a rotation the header carries one signature per secret. Reject a timestamp more than a few minutes from your clock to stop replays. The Standard Webhooks libraries do all of this. A bearer token, if set, is sent as `Authorization: Bearer …` on top.

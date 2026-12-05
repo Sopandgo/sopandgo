@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "Audit-Verankerung fehlgeschlagen",
   "notify.anchoring_changed.title": "Einstellungen der Audit-Verankerung geändert",
   "notify.backup_restored.title": "Sicherung wiederhergestellt: Audit-Protokoll ersetzt",
-  "notify.backup_restored.message": "Eine Wiederherstellung hat das Audit-Protokoll ersetzt. Einträge nach {archive_tip} (bis {old_tip}) wurden ersetzt. Die Integritätsprüfung listet Verankerungen von vor der Wiederherstellung zur Prüfung auf."
+  "notify.backup_restored.message": "Eine Wiederherstellung hat das Audit-Protokoll ersetzt. Einträge nach {archive_tip} (bis {old_tip}) wurden ersetzt. Die Integritätsprüfung listet Verankerungen von vor der Wiederherstellung zur Prüfung auf.",
+  "mail.rc.subject": "Bereit zur Prüfung: {title} (Version {version})",
+  "mail.rc.body": "Hallo {name},\n\n{title} Version {version} ist bereit für deine Prüfung.\n\nÄnderungen prüfen:\n{url}\n",
+  "mail.rejected.subject": "Abgelehnt: {title} (Version {version})",
+  "mail.rejected.body": "Hallo {name},\n\ndeine Version {version} von {title} wurde abgelehnt.\n\nBegründung:\n{reason}\n\nVersion öffnen:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n{app_name} sendet diese Warnung an seine Administration. Welche Warnungen per E-Mail gehen, legt die Administration unter Einstellungen → Benachrichtigungen fest.\n",
+  "notify.view_sop": "SOP öffnen",
+  "notify.context.version": "Version {version}",
+  "notify.context.actor": "Von {actor}",
+  "notify.preview.sample_reason": "Beispielbegründung: Im Sicherheitsabschnitt fehlt ein Schritt.",
+  "notify.preview.sample_detail": "Beispiel: Der Server war nicht erreichbar (Verbindung abgelehnt)."
 }

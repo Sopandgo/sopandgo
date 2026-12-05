@@ -12,7 +12,10 @@
     import TwoFactorSettings from '#lib/components/TwoFactorSettings.svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { applyTheme } from '#lib/theme.js';
+    import { eventLabel } from '#lib/notifications.js';
+    import type { EmailPreference } from '#lib/sdk/types.js';
     import {
+        BellIcon,
         ImageIcon,
         KeyRoundIcon,
         LanguagesIcon,
@@ -36,6 +39,8 @@
     const signOutResult = $derived(form?.signOutOthers);
     let signingOut = $state(false);
     let selectedTheme = $derived(data.user.theme);
+    const emailPreferences = $derived((data.emailPreferences ?? null) as EmailPreference[] | null);
+    const preferenceResult = $derived(form?.setEmailPreference);
 
     const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
@@ -301,6 +306,68 @@
             {/if}
 
             {@render passwordCard()}
+
+            {#if !mustChange && !mustEnroll && emailPreferences}
+                <Card>
+                    <div class="card-body gap-4">
+                        <h2 class="flex items-center gap-2 text-lg font-semibold">
+                            <BellIcon class="h-4 w-4" />
+                            {m.email_preferences_heading()}
+                        </h2>
+                        <p class="text-sm text-base-content/70">{m.email_preferences_help()}</p>
+                        {#if emailPreferences.length === 0}
+                            <p class="text-sm text-base-content/70">{m.email_preferences_none()}</p>
+                        {/if}
+                        {#snippet preferenceRows()}
+                            <ul class="flex flex-col gap-3">
+                                {#each emailPreferences ?? [] as pref (pref.event)}
+                                    <li>
+                                        <form
+                                            method="POST"
+                                            action="?/setEmailPreference"
+                                            use:enhance={() => async ({ update }) => update({ reset: false })}
+                                        >
+                                            <input type="hidden" name="event" value={pref.event} />
+                                            <label class="flex cursor-pointer items-start justify-between gap-3">
+                                                <span class="flex flex-col gap-0.5">
+                                                    <span class="text-sm font-medium">{eventLabel(pref.event)}</span>
+                                                    {#if pref.mandatory}
+                                                        <span class="text-xs text-base-content/70">{m.email_preferences_mandatory()}</span>
+                                                    {/if}
+                                                </span>
+                                                <span class="flex items-center gap-2 text-sm">
+                                                    <span class="text-base-content/70" aria-hidden="true">
+                                                        {pref.enabled ? m.settings_integration_on() : m.settings_integration_off()}
+                                                    </span>
+                                                    <input
+                                                        type="checkbox"
+                                                        name="enabled"
+                                                        class="toggle toggle-success"
+                                                        checked={pref.enabled}
+                                                        disabled={pref.mandatory}
+                                                        aria-label={eventLabel(pref.event)}
+                                                        onchange={(e) => e.currentTarget.form?.requestSubmit()}
+                                                    />
+                                                </span>
+                                            </label>
+                                        </form>
+                                    </li>
+                                {/each}
+                            </ul>
+                        {/snippet}
+                        {#if data.demo}
+                            <DemoLocked block>{@render preferenceRows()}</DemoLocked>
+                        {:else}
+                            {@render preferenceRows()}
+                        {/if}
+                        {#if preferenceResult?.error === 'demo'}
+                            <Alert type="error" message={m.demo_disabled()} />
+                        {:else if preferenceResult?.error}
+                            <Alert type="error" message={m.email_preferences_failed()} />
+                        {/if}
+                    </div>
+                </Card>
+            {/if}
 
             {#if !mustChange && !mustEnroll}
                 <Card>

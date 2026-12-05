@@ -108,19 +108,52 @@ Outgoing mail (user invites, password resets, sign-in codes, publish notices) is
 
 To go back to manual links, switch the transport off; its saved settings stay. The API still exposes `mail_mode` and `mail_transport`; `effective_mail_mode` in `GET /api/admin/settings/email` is what invites and resets actually use.
 
-Mail sends invites, password resets, emailed sign-in codes (see [Two-factor authentication](#two-factor-authentication)), a test email, and optional notices when a version is published, to other active users who can reader-sign. Publish notices are skipped in `manual_links` mode. A failed send leaves the version published. Reminder digests for pending acknowledgments are not sent. Emails for a release candidate, a rejection, or an archive are not sent. The home dashboard lists each person's own pending signatures.
+Mail sends invites, password resets, emailed sign-in codes (see [Two-factor authentication](#two-factor-authentication)), a test email, and the notification emails set under [Notifications](#notifications): release candidates to approvers, publishes to readers, rejections to the author, and alerts to admins. Notification email is skipped in `manual_links` mode. A failed send never undoes the lifecycle action. Reminder digests for pending acknowledgments and emails for an archive are not sent. The home dashboard lists each person's own pending signatures.
 
 ### Outbound integrations (Slack, Gotify, webhook)
 
-Channel credentials are **not** set via env vars (no `SLACK_WEBHOOK_URL` / `GOTIFY_*` feature flags). Configure them under **Settings → Integrations** (`/admin/settings/integrations`), encrypted with the same `SECRET_ENCRYPTION_KEY`.
+Channel credentials are **not** set via env vars (no `SLACK_WEBHOOK_URL` / `GOTIFY_*` feature flags). Configure them under **Settings → Integrations** (`/admin/settings/integrations`), encrypted with the same `SECRET_ENCRYPTION_KEY`. Each channel's collapsed row shows when it last delivered, when it last failed and why, and how many deliveries are waiting.
 
 | Channel | What you configure | Delivery |
 | --- | --- | --- |
-| Slack | Incoming Webhook URL (HTTPS), enable toggle, event checkboxes | POST `{"text":"..."}`; `&`, `<` and `>` in SOP titles and reasons are escaped, so they can't mention `@channel` or add links |
-| Gotify | Server base URL + application token, enable, events | POST `{url}/message` with the token in the `X-Gotify-Key` header (never in the URL, so proxy logs don't record it) |
-| Generic webhook | Destination URL, optional bearer token (enter `-` to clear), enable, events | POST JSON envelope (`event`, `occurred_at`, `title`, `message`, `url`, `sop_id`, …) |
+| Slack | Incoming Webhook URL (HTTPS), on/off | Block Kit message with a button to the SOP; `&`, `<` and `>` in SOP titles and reasons are escaped, so they can't mention `@channel` or add links |
+| Gotify | Server base URL + application token, on/off, private network addresses (on by default) | POST `{url}/message` with the token in the `X-Gotify-Key` header (never in the URL, so proxy logs don't record it). Priority follows severity: critical 9, warning 7, info 5. Tapping the notification opens the SOP |
+| Generic webhook | Destination URL, optional bearer token (enter `-` to clear), optional signing secret, on/off, private network addresses (off by default) | POST a JSON envelope (schema version 1) with Standard Webhooks signature headers when a signing secret is set. Contract and verification: [`api-reference.md`](../dev/api-reference.md#outgoing-webhook) |
 
-**Events:** `sop_published`, `sop_rc`, `sop_rejected`, `backup_s3_failed`, `integrity_check_failed`, `break_glass_used` (an admin was reset with `recover-admin`), `audit_anchor_failed`, `audit_anchoring_changed` (anchoring switched on, off, or reconfigured), and `backup_restored` (a restore replaced the audit log). New channels subscribe to all of them. Channels saved before these events existed keep their saved choice, so tick the new events on each channel. Use **Send test** per channel to verify. Delivery failures are audited and never roll back SOP publish/promote/reject. A failure names only the scheme and host of the destination: the Slack webhook path, Gotify token and webhook bearer never appear in the error, the server log or the audit entry.
+**Private networks:** Gotify and the webhook refuse to connect to localhost, LAN (10.x, 172.16–31.x, 192.168.x), link-local and CGNAT addresses unless **Allow private network addresses** is on for that channel. The check applies to the address actually connected to, so a public name pointing at a private address is refused as well. Gotify has it on by default, since it usually runs on the LAN. A webhook saved before this check existed has it switched on by the upgrade, so it keeps working; switch it off if the receiver is on the internet.
+
+**Signing secret:** **Create signing secret** on the webhook shows a `whsec_…` secret once; copy it into the receiver. **Rotate signing secret** makes a new one, and the old one keeps signing beside it for 24 hours so the receiver can switch over.
+
+Use **Send test** per channel to verify. A failure names only the scheme and host of the destination: the Slack webhook path, Gotify token, webhook bearer and signing secret never appear in the error, the server log or the audit entry.
+
+### Notifications
+
+**Settings → Notifications** (`/admin/settings/notifications`) decides which event goes to which channel, and shows the result.
+
+- **Who gets what:** one row per event, one column per channel (email, Slack, Gotify, webhook). Each row says who its email goes to and how many people that is today:
+
+  | Event | Email goes to |
+  | --- | --- |
+  | `sop_rc` (release candidate ready) | everyone who can approve |
+  | `sop_published` | everyone who can read SOPs (mandatory) |
+  | `sop_rejected` | the version's author, with the reason |
+  | `break_glass_used` (an admin was reset with `recover-admin`) | admins and the ops address (mandatory) |
+  | `integrity_check_failed`, `audit_anchor_failed`, `audit_anchoring_changed`, `backup_s3_failed`, `backup_restored` | admins and the ops address |
+
+  The person who caused an event is not emailed about it. Each email uses the recipient's language. Users can switch off any email except the mandatory ones under **Account settings**; **Admin → Users** lists what each person switched off. The optional **ops address** (a team mailbox, say) receives every admin alert as well. After the upgrade, email is on for every event, and Slack, Gotify and the webhook keep the events they had.
+- **Preview an event:** pick an event (and, for SOP events, a published version) to see every delivery with its reason, everyone skipped and why (switched off, deactivated, no address, did it themselves, channel not set up), and the exact message in each language. Nothing is sent unless you press a channel under **Send this to me only**.
+- **Delivery log:** every delivery of the last 90 days, filterable by status, channel and event. A failed delivery is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then shown as failed; **Send again** queues a failed or cancelled one once more. Only the final outcome is written to the audit log (`notification_sent` or `notification_failed`, with a user ID or channel name, never an email address).
+
+Deliveries are queued in the database and sent by a background worker within seconds, so approving or promoting never waits for a slow channel, and a failed delivery never undoes the action. Before each try the worker checks again that the recipient is still active, still wants the email, and that the channel is still on. Restoring a backup cancels everything still waiting, so notices from before the backup are not sent twice.
+
+To check routing from a shell in the container, without sending anything:
+
+```bash
+docker compose exec sopandgo ./sopandgo notify plan --event sop_published --version <version-id>
+docker compose exec sopandgo ./sopandgo notify plan --event backup_s3_failed --json
+```
+
+It prints every delivery and every skip with its reason, using the live settings (`--json` adds the rendered messages).
 
 If you **rotate** `SECRET_ENCRYPTION_KEY`, existing ciphertext becomes undecryptable; sign in as admin and **re-enter the SMTP password and/or Resend API key**, plus any Slack/Gotify/webhook secrets, then save. Authenticator apps stop working too: admins sign in with a recovery code, users with an emailed code if the policy allows email, and then set up their app again; reset normal users from **Admin → Users** and admins with [`recover-admin`](#locked-out-admin-break-glass).
 
@@ -333,7 +366,7 @@ docker compose exec sopandgo ./sopandgo recover-admin --email admin@lab.example.
 The command asks you to type the email again (`--yes` skips this). It then removes the admin's 2FA and recovery codes, sets a temporary password, reactivates the account, and signs out every session. It prints the temporary password once. Sign in with it, choose a new password, and set up 2FA again.
 
 - It runs safely while the server is up and uses `DATA_DIR` (`/app/data` in the image). It refuses to start when there is no `app.db` there, so a wrong path cannot create an empty database.
-- Each reset writes `admin_break_glass_reset` to the audit log in the same transaction, with the host name and OS user. Refused or cancelled runs write `admin_break_glass_failed`. Integrations subscribed to `break_glass_used` get an alert. Review these with the other admin events.
+- Each reset writes `admin_break_glass_reset` to the audit log in the same transaction, with the host name and OS user. Refused or cancelled runs write `admin_break_glass_failed`. Admins, the ops address and every channel routed for `break_glass_used` get an alert; the command delivers it before it exits, and anything that fails there is retried by the server. Review these with the other admin events.
 - It only resets admin accounts. Anyone who can open this terminal can already read the database, so protect host and Coolify access accordingly (see `docs/concepts/security-model.md`).
 
 ## Maintenance

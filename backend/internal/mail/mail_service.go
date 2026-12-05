@@ -3,7 +3,6 @@ package mail
 import (
 	"fmt"
 	"log"
-	"strings"
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/i18n"
@@ -96,44 +95,11 @@ func (s *Service) SendUserWelcomeEmail(recipientEmail, userID, userDisplayName, 
 	return nil
 }
 
-// SendSOPPublishedEmail tells one reader that a version is now the published procedure.
-// Delivery failure is the caller's concern; publish itself must not depend on this succeeding.
-// The audit entry is keyed by the reader's user ID, not their address.
-func (s *Service) SendSOPPublishedEmail(recipientEmail, userID, recipientName, sopTitle string, version int, summary, link, locale string) error {
-	if strings.TrimSpace(summary) == "" {
-		summary = i18n.T(locale, "mail.published.no_summary", nil)
-	}
-	subject := i18n.T(locale, "mail.published.subject", map[string]string{
-		"title":   sopTitle,
-		"version": fmt.Sprintf("%d", version),
-	})
-	body := i18n.T(locale, "mail.published.body", map[string]string{
-		"name":    recipientName,
-		"title":   sopTitle,
-		"version": fmt.Sprintf("%d", version),
-		"summary": summary,
-		"url":     link,
-	})
-	if err := s.sender.Send([]string{recipientEmail}, subject, body); err != nil {
-		payload := map[string]string{
-			"recipient": recipientEmail,
-			"template":  "sop_published_v1",
-			"status":    "failed",
-		}
-		if logErr := s.auditor.Log(nil, audit.EventEmailFailed, audit.EntityUser, userID, nil, payload); logErr != nil {
-			log.Printf("WARNING: Failed to write audit log for publish notice failure: %v", logErr)
-		}
-		return fmt.Errorf("failed to send publish notice: %w", err)
-	}
-	payload := map[string]string{
-		"recipient": recipientEmail,
-		"template":  "sop_published_v1",
-		"status":    "sent",
-	}
-	if err := s.auditor.Log(nil, audit.EventEmailSent, audit.EntityUser, userID, nil, payload); err != nil {
-		log.Printf("WARNING: Failed to write audit log for publish notice: %v", err)
-	}
-	return nil
+// SendNotification sends one notification email (see internal/notify,
+// which renders it and audits the delivery). In demo mode it fails with
+// ErrSilenced like every other send.
+func (s *Service) SendNotification(to []string, subject, body string) error {
+	return s.sender.Send(to, subject, body)
 }
 
 // SendPasswordResetEmail is sent when an admin manually triggers a reset for an EXISTING user.

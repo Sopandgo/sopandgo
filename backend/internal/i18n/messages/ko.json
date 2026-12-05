@@ -45,5 +45,16 @@
   "notify.anchor_failed.title": "감사 앵커링 실패",
   "notify.anchoring_changed.title": "감사 앵커링 설정이 변경됨",
   "notify.backup_restored.title": "백업 복원됨: 감사 로그가 교체됨",
-  "notify.backup_restored.message": "백업 복원으로 감사 로그가 교체되었습니다. {archive_tip} 이후({old_tip}까지)의 행이 교체되었습니다. 무결성 검사에서 복원 전에 만든 앵커를 검토용으로 보여 줍니다."
+  "notify.backup_restored.message": "백업 복원으로 감사 로그가 교체되었습니다. {archive_tip} 이후({old_tip}까지)의 행이 교체되었습니다. 무결성 검사에서 복원 전에 만든 앵커를 검토용으로 보여 줍니다.",
+  "mail.rc.subject": "검토 대기: {title} (버전 {version})",
+  "mail.rc.body": "{name}님, 안녕하세요.\n\n{title} 버전 {version}을(를) 검토할 수 있습니다.\n\n변경 사항 검토:\n{url}\n",
+  "mail.rejected.subject": "반려됨: {title} (버전 {version})",
+  "mail.rejected.body": "{name}님, 안녕하세요.\n\n작성하신 {title} 버전 {version}이(가) 반려되었습니다.\n\n사유:\n{reason}\n\n버전 열기:\n{url}\n",
+  "mail.alert.subject": "{app_name}: {title}",
+  "mail.alert.body": "{title}\n\n{message}\n\n{url}\n\n이 알림은 {app_name}이(가) 관리자에게 보냅니다. 이메일로 보낼 알림은 관리자가 설정 → 알림에서 선택합니다.\n",
+  "notify.view_sop": "SOP 보기",
+  "notify.context.version": "버전 {version}",
+  "notify.context.actor": "작업자: {actor}",
+  "notify.preview.sample_reason": "예시 사유: 안전 섹션에 단계 하나가 빠져 있습니다.",
+  "notify.preview.sample_detail": "예시: 서버에 연결할 수 없습니다(연결 거부됨)."
 }

@@ -123,6 +123,20 @@ func (s *Service) GetSOPVersionByID(id string) (*SOPVersion, error) {
 	return getSOPVersionByIDRecord(s.db, id)
 }
 
+// VersionAuthorID returns who created the version: the actor of its first
+// state, the draft. "" when there is no state row.
+func (s *Service) VersionAuthorID(versionID string) (string, error) {
+	var actor string
+	err := s.db.QueryRow(`
+		SELECT actor_user_id FROM sop_version_states
+		WHERE sop_version_id = ? ORDER BY created_at ASC, rowid ASC LIMIT 1
+	`, versionID).Scan(&actor)
+	if err == sql.ErrNoRows {
+		return "", nil
+	}
+	return actor, err
+}
+
 func (s *Service) GetSOPVersionsBySOPID(sopID string) ([]SOPVersion, error) {
 	return getSOPVersionsBySOPIDRecord(s.db, sopID)
 }

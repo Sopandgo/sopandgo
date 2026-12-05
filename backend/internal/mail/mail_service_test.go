@@ -96,43 +96,6 @@ func TestService_SendUserWelcomeEmail(t *testing.T) {
 	}
 }
 
-func TestService_SendSOPPublishedEmail(t *testing.T) {
-	sender := &MockSender{SendFunc: func(to []string, subject, body string) error { return nil }}
-	auditor := &MockAuditor{}
-	service, _ := NewService(sender, auditor)
-
-	err := service.SendSOPPublishedEmail("reader@demo.local", "reader-1", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "en")
-	if err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	if !strings.Contains(sender.LastSubject, "Water Protocol") || !strings.Contains(sender.LastBody, "Add the rinse step") {
-		t.Fatalf("subject %q body %q", sender.LastSubject, sender.LastBody)
-	}
-	if auditor.LastEventType != "email_sent" {
-		t.Fatalf("audit %q", auditor.LastEventType)
-	}
-}
-
-func TestService_SendSOPPublishedEmail_GermanKeepsTitle(t *testing.T) {
-	sender := &MockSender{SendFunc: func(to []string, subject, body string) error { return nil }}
-	auditor := &MockAuditor{}
-	service, _ := NewService(sender, auditor)
-
-	err := service.SendSOPPublishedEmail("reader@demo.local", "reader-1", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "de")
-	if err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	if !strings.Contains(sender.LastSubject, "Veröffentlicht: Water Protocol") {
-		t.Fatalf("subject %q", sender.LastSubject)
-	}
-	if !strings.Contains(sender.LastBody, "Add the rinse step") || !strings.Contains(sender.LastBody, "Water Protocol") {
-		t.Fatalf("body should keep authored text, got %q", sender.LastBody)
-	}
-	if strings.Contains(sender.LastBody, "What changed") {
-		t.Fatalf("expected German chrome, got %q", sender.LastBody)
-	}
-}
-
 func TestService_SendPasswordResetEmail(t *testing.T) {
 	tests := []struct {
 		name              string

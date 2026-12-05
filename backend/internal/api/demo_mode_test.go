@@ -387,11 +387,15 @@ func TestDemoMode_SendsNothing(t *testing.T) {
 				hits.Add(1)
 			}))
 			t.Cleanup(hook.Close)
-			if err := env.IntegrationSettings.SaveWebhook(notify.SaveWebhookInput{Enabled: true, URL: hook.URL}); err != nil {
+			allow := true
+			if err := env.IntegrationSettings.SaveWebhook(notify.SaveWebhookInput{Enabled: true, URL: hook.URL, AllowPrivateNetwork: &allow}); err != nil {
 				t.Fatalf("SaveWebhook: %v", err)
 			}
 
-			env.Notify.Dispatch(env.Ctx, notify.Event{Type: notify.EventSOPPublished, Title: "Published", Message: "v1"})
+			env.Notify.Emit(env.Ctx, notify.Event{Type: notify.EventSOPPublished, SOPTitle: "Published", Version: 1})
+			if _, err := env.Notify.DeliverDue(env.Ctx); err != nil {
+				t.Fatalf("DeliverDue: %v", err)
+			}
 			_ = env.MailService.SendTwoFactorCodeEmail("someone@lab.example", "u-1", "Someone", "123456", "en")
 
 			sent := hits.Load() > 0 || env.MockMailSender.SentCount > 0

@@ -146,8 +146,10 @@ saved settings. **Secrets are never returned.**
 
 Successful uploads and failures are written to the **audit log**
 (`backup_s3_uploaded`, `backup_s3_failed`). Every failed attempt, retries
-included, also goes to the `backup_s3_failed` integration event. Notifications
-are sent after the run, so a slow or unreachable webhook never delays
+included, also raises the `backup_s3_failed` notification (email to admins and
+the ops address, plus the channels routed for it under Settings →
+Notifications). Notifications are queued and sent after the run, so a slow or
+unreachable webhook never delays
 **Back up now** or the schedule. Every settings change is audited as
 `backup_s3_settings_updated` (without the secret), in the same transaction as
 the save: a change is either saved and audited, or neither.
@@ -225,7 +227,9 @@ The appropriate frequency depends on how often SOPs are updated.
 The restore replaces the audit log with the archive's. Just before the old
 database is overwritten, SOPandGO reads its newest audit row. On the first start
 afterwards it writes a `backup_restored` event with that row and the newest row
-of the restored log, and sends `backup_restored` to integrations. With audit
+of the restored log, cancels every notification the archive still had queued
+(so notices from before the backup are not sent twice), and sends
+`backup_restored` to admins and the channels routed for it. With audit
 anchoring on, it also anchors right away. The integrity scan then lists any
 receipts from after the archive as *replaced by a restore*, so the gap in the
 history stays visible and explained.

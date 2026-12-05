@@ -4,15 +4,18 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	netmail "net/mail"
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/secrets"
 )
 
-// SettingsStore persists outbound integration settings (single row id=1).
+// SettingsStore persists channel credentials (integration_settings, one
+// row), routes, the ops address and users' email opt-outs.
 type SettingsStore struct {
 	db  *sql.DB
 	key []byte // 32 bytes from env; may be nil
@@ -28,13 +31,28 @@ func (s *SettingsStore) KeyConfigured() bool {
 	return len(s.key) == 32
 }
 
+// ChannelStatus is what the outbox says about a channel's recent deliveries.
+type ChannelStatus struct {
+	LastSuccessAt string `json:"last_success_at,omitempty"`
+	LastFailureAt string `json:"last_failure_at,omitempty"`
+	// LastError is the latest failure's error, secrets already removed.
+	LastError string `json:"last_error,omitempty"`
+	// Pending counts deliveries waiting for their first try or a retry.
+	Pending int `json:"pending"`
+}
+
 // PublicChannelSettings is safe to return to clients (no secrets).
 type PublicChannelSettings struct {
-	Enabled          bool     `json:"enabled"`
-	Events           []string `json:"events"`
-	Configured       bool     `json:"configured"`
-	SecretConfigured bool     `json:"secret_configured"`
-	URL              string   `json:"url,omitempty"` // Gotify/webhook base URL (non-secret)
+	Enabled          bool   `json:"enabled"`
+	Configured       bool   `json:"configured"`
+	SecretConfigured bool   `json:"secret_configured"`
+	URL              string `json:"url,omitempty"` // Gotify/webhook URL (not secret)
+	// AllowPrivateNetwork lets Gotify or the webhook reach loopback, LAN and
+	// link-local addresses.
+	AllowPrivateNetwork bool `json:"allow_private_network"`
+	// SigningSecretConfigured: the webhook signs requests (Standard Webhooks).
+	SigningSecretConfigured bool          `json:"signing_secret_configured,omitempty"`
+	Status                  ChannelStatus `json:"status"`
 }
 
 // PublicSettings is the admin UI DTO for all channels.
@@ -43,36 +61,39 @@ type PublicSettings struct {
 	Slack            PublicChannelSettings `json:"slack"`
 	Gotify           PublicChannelSettings `json:"gotify"`
 	Webhook          PublicChannelSettings `json:"webhook"`
-	KnownEvents      []string              `json:"known_events"`
 }
 
 type rowData struct {
-	slackEnabled     int
-	slackURLEnc      []byte
-	slackEvents      string
-	gotifyEnabled    int
-	gotifyURL        string
-	gotifyTokenEnc   []byte
-	gotifyEvents     string
-	webhookEnabled   int
-	webhookURL       string
-	webhookBearerEnc []byte
-	webhookEvents    string
+	slackEnabled        int
+	slackURLEnc         []byte
+	gotifyEnabled       int
+	gotifyURL           string
+	gotifyTokenEnc      []byte
+	gotifyAllowPrivate  int
+	webhookEnabled      int
+	webhookURL          string
+	webhookBearerEnc    []byte
+	webhookAllowPrivate int
+	signingEnc          []byte
+	signingPrevEnc      []byte
+	signingPrevUntil    string
 }
 
 func (s *SettingsStore) loadRow() (*rowData, error) {
 	row := s.db.QueryRow(`
 		SELECT
-			slack_enabled, slack_webhook_url_enc, slack_events,
-			gotify_enabled, gotify_url, gotify_token_enc, gotify_events,
-			webhook_enabled, webhook_url, webhook_bearer_enc, webhook_events
+			slack_enabled, slack_webhook_url_enc,
+			gotify_enabled, gotify_url, gotify_token_enc, gotify_allow_private,
+			webhook_enabled, webhook_url, webhook_bearer_enc, webhook_allow_private,
+			webhook_signing_secret_enc, webhook_signing_prev_enc, webhook_signing_prev_until
 		FROM integration_settings WHERE id = 1
 	`)
 	var d rowData
 	err := row.Scan(
-		&d.slackEnabled, &d.slackURLEnc, &d.slackEvents,
-		&d.gotifyEnabled, &d.gotifyURL, &d.gotifyTokenEnc, &d.gotifyEvents,
-		&d.webhookEnabled, &d.webhookURL, &d.webhookBearerEnc, &d.webhookEvents,
+		&d.slackEnabled, &d.slackURLEnc,
+		&d.gotifyEnabled, &d.gotifyURL, &d.gotifyTokenEnc, &d.gotifyAllowPrivate,
+		&d.webhookEnabled, &d.webhookURL, &d.webhookBearerEnc, &d.webhookAllowPrivate,
+		&d.signingEnc, &d.signingPrevEnc, &d.signingPrevUntil,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -83,59 +104,43 @@ func (s *SettingsStore) loadRow() (*rowData, error) {
 	return &d, nil
 }
 
-func emptyPublic() *PublicSettings {
-	return &PublicSettings{
-		Slack: PublicChannelSettings{
-			Events: splitEventsOrDefault(DefaultSOPEvents),
-		},
-		Gotify: PublicChannelSettings{
-			Events: splitEventsOrDefault(DefaultAllEvents),
-		},
-		Webhook: PublicChannelSettings{
-			Events: splitEventsOrDefault(DefaultAllEvents),
-		},
-		KnownEvents: append([]string(nil), KnownEvents...),
-	}
-}
-
-func splitEventsOrDefault(csv string) []string {
-	events, err := ParseEventsCSV(csv)
-	if err != nil || len(events) == 0 {
-		events, _ = ParseEventsCSV(DefaultSOPEvents)
-	}
-	return events
-}
-
-// GetPublic returns current settings for the admin UI.
+// GetPublic returns current settings and delivery status for the admin UI.
 func (s *SettingsStore) GetPublic() (*PublicSettings, error) {
-	out := emptyPublic()
-	out.EncryptionKeySet = s.KeyConfigured()
-
+	out := &PublicSettings{
+		EncryptionKeySet: s.KeyConfigured(),
+		Gotify:           PublicChannelSettings{AllowPrivateNetwork: true},
+	}
 	d, err := s.loadRow()
 	if err != nil {
 		return nil, err
 	}
-	if d == nil {
-		return out, nil
+	if d != nil {
+		out.Slack.Enabled = d.slackEnabled != 0
+		out.Slack.SecretConfigured = len(d.slackURLEnc) > 0
+		out.Slack.Configured = out.Slack.SecretConfigured
+
+		out.Gotify.Enabled = d.gotifyEnabled != 0
+		out.Gotify.URL = d.gotifyURL
+		out.Gotify.SecretConfigured = len(d.gotifyTokenEnc) > 0
+		out.Gotify.Configured = d.gotifyURL != "" && out.Gotify.SecretConfigured
+		out.Gotify.AllowPrivateNetwork = d.gotifyAllowPrivate != 0
+
+		out.Webhook.Enabled = d.webhookEnabled != 0
+		out.Webhook.URL = d.webhookURL
+		out.Webhook.SecretConfigured = len(d.webhookBearerEnc) > 0
+		out.Webhook.Configured = d.webhookURL != ""
+		out.Webhook.AllowPrivateNetwork = d.webhookAllowPrivate != 0
+		out.Webhook.SigningSecretConfigured = len(d.signingEnc) > 0
 	}
-
-	out.Slack.Enabled = d.slackEnabled != 0
-	out.Slack.Events = splitEventsOrDefault(d.slackEvents)
-	out.Slack.SecretConfigured = len(d.slackURLEnc) > 0
-	out.Slack.Configured = out.Slack.SecretConfigured
-
-	out.Gotify.Enabled = d.gotifyEnabled != 0
-	out.Gotify.URL = d.gotifyURL
-	out.Gotify.Events = splitEventsOrDefault(d.gotifyEvents)
-	out.Gotify.SecretConfigured = len(d.gotifyTokenEnc) > 0
-	out.Gotify.Configured = d.gotifyURL != "" && out.Gotify.SecretConfigured
-
-	out.Webhook.Enabled = d.webhookEnabled != 0
-	out.Webhook.URL = d.webhookURL
-	out.Webhook.Events = splitEventsOrDefault(d.webhookEvents)
-	out.Webhook.SecretConfigured = len(d.webhookBearerEnc) > 0
-	out.Webhook.Configured = d.webhookURL != ""
-
+	for channel, dst := range map[string]*PublicChannelSettings{
+		ChannelSlack: &out.Slack, ChannelGotify: &out.Gotify, ChannelWebhook: &out.Webhook,
+	} {
+		st, err := s.channelStatus(channel)
+		if err != nil {
+			return nil, err
+		}
+		dst.Status = st
+	}
 	return out, nil
 }
 
@@ -143,7 +148,6 @@ func (s *SettingsStore) GetPublic() (*PublicSettings, error) {
 type SaveSlackInput struct {
 	Enabled    bool
 	WebhookURL string // empty on update keeps existing ciphertext
-	Events     []string
 }
 
 // SaveGotifyInput updates Gotify settings.
@@ -151,7 +155,8 @@ type SaveGotifyInput struct {
 	Enabled bool
 	URL     string
 	Token   string // empty on update keeps existing ciphertext
-	Events  []string
+	// AllowPrivateNetwork nil keeps the stored choice.
+	AllowPrivateNetwork *bool
 }
 
 // SaveWebhookInput updates generic HTTP webhook settings.
@@ -159,41 +164,36 @@ type SaveWebhookInput struct {
 	Enabled     bool
 	URL         string
 	BearerToken string // empty on update keeps existing; "-" clears
-	Events      []string
-}
-
-func normalizeEvents(events []string, fallback string) (string, error) {
-	if len(events) == 0 {
-		return fallback, nil
-	}
-	parsed, err := ParseEventsCSV(EventsCSV(events))
-	if err != nil {
-		return "", err
-	}
-	if len(parsed) == 0 {
-		return fallback, nil
-	}
-	return EventsCSV(parsed), nil
+	// AllowPrivateNetwork nil keeps the stored choice.
+	AllowPrivateNetwork *bool
 }
 
 func (s *SettingsStore) ensureRow() error {
 	d, err := s.loadRow()
-	if err != nil {
+	if err != nil || d != nil {
 		return err
-	}
-	if d != nil {
-		return nil
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	_, err = s.db.Exec(`
 		INSERT INTO integration_settings (
-			id, slack_enabled, slack_events,
-			gotify_enabled, gotify_url, gotify_events,
-			webhook_enabled, webhook_url, webhook_events,
-			updated_at
-		) VALUES (1, 0, ?, 0, '', ?, 0, '', ?, ?)
-	`, DefaultSOPEvents, DefaultAllEvents, DefaultAllEvents, now)
+			id, slack_enabled, gotify_enabled, gotify_url, webhook_enabled, webhook_url, updated_at
+		) VALUES (1, 0, 0, '', 0, '', ?)
+	`, now)
 	return err
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+func pickBool(in *bool, stored int) int {
+	if in == nil {
+		return stored
+	}
+	return boolInt(*in)
 }
 
 // SaveSlack upserts Slack settings. Requires encryption key when setting a new webhook URL.
@@ -205,12 +205,6 @@ func (s *SettingsStore) SaveSlack(in SaveSlackInput) error {
 	if err != nil {
 		return err
 	}
-
-	eventsCSV, err := normalizeEvents(in.Events, DefaultSOPEvents)
-	if err != nil {
-		return err
-	}
-
 	urlEnc := d.slackURLEnc
 	webhookURL := strings.TrimSpace(in.WebhookURL)
 	if webhookURL != "" {
@@ -227,17 +221,10 @@ func (s *SettingsStore) SaveSlack(in SaveSlackInput) error {
 	} else if len(urlEnc) == 0 && in.Enabled {
 		return ErrSlackWebhookRequired
 	}
-
-	enabled := 0
-	if in.Enabled {
-		enabled = 1
-	}
-	now := time.Now().UTC().Format(time.RFC3339)
 	_, err = s.db.Exec(`
-		UPDATE integration_settings SET
-			slack_enabled = ?, slack_webhook_url_enc = ?, slack_events = ?, updated_at = ?
+		UPDATE integration_settings SET slack_enabled = ?, slack_webhook_url_enc = ?, updated_at = ?
 		WHERE id = 1
-	`, enabled, urlEnc, eventsCSV, now)
+	`, boolInt(in.Enabled), urlEnc, time.Now().UTC().Format(time.RFC3339))
 	return err
 }
 
@@ -250,22 +237,14 @@ func (s *SettingsStore) SaveGotify(in SaveGotifyInput) error {
 	if err != nil {
 		return err
 	}
-
-	eventsCSV, err := normalizeEvents(in.Events, DefaultAllEvents)
-	if err != nil {
-		return err
-	}
-
 	baseURL := strings.TrimRight(strings.TrimSpace(in.URL), "/")
 	if baseURL != "" {
 		if err := validateHTTPURL(baseURL); err != nil {
 			return err
 		}
 	}
-
 	tokenEnc := d.gotifyTokenEnc
-	token := strings.TrimSpace(in.Token)
-	if token != "" {
+	if token := strings.TrimSpace(in.Token); token != "" {
 		if !s.KeyConfigured() {
 			return ErrKeyMissing
 		}
@@ -274,7 +253,6 @@ func (s *SettingsStore) SaveGotify(in SaveGotifyInput) error {
 			return fmt.Errorf("encrypt gotify token: %w", err)
 		}
 	}
-
 	if in.Enabled {
 		if baseURL == "" {
 			return fmt.Errorf("%w: gotify URL is required when enabled", ErrNotConfigured)
@@ -283,17 +261,12 @@ func (s *SettingsStore) SaveGotify(in SaveGotifyInput) error {
 			return ErrGotifyTokenRequired
 		}
 	}
-
-	enabled := 0
-	if in.Enabled {
-		enabled = 1
-	}
-	now := time.Now().UTC().Format(time.RFC3339)
 	_, err = s.db.Exec(`
 		UPDATE integration_settings SET
-			gotify_enabled = ?, gotify_url = ?, gotify_token_enc = ?, gotify_events = ?, updated_at = ?
+			gotify_enabled = ?, gotify_url = ?, gotify_token_enc = ?, gotify_allow_private = ?, updated_at = ?
 		WHERE id = 1
-	`, enabled, baseURL, tokenEnc, eventsCSV, now)
+	`, boolInt(in.Enabled), baseURL, tokenEnc, pickBool(in.AllowPrivateNetwork, d.gotifyAllowPrivate),
+		time.Now().UTC().Format(time.RFC3339))
 	return err
 }
 
@@ -307,19 +280,12 @@ func (s *SettingsStore) SaveWebhook(in SaveWebhookInput) error {
 	if err != nil {
 		return err
 	}
-
-	eventsCSV, err := normalizeEvents(in.Events, DefaultAllEvents)
-	if err != nil {
-		return err
-	}
-
 	hookURL := strings.TrimSpace(in.URL)
 	if hookURL != "" {
 		if err := validateHTTPURL(hookURL); err != nil {
 			return err
 		}
 	}
-
 	bearerEnc := d.webhookBearerEnc
 	switch strings.TrimSpace(in.BearerToken) {
 	case "":
@@ -335,22 +301,57 @@ func (s *SettingsStore) SaveWebhook(in SaveWebhookInput) error {
 			return fmt.Errorf("encrypt webhook bearer: %w", err)
 		}
 	}
-
 	if in.Enabled && hookURL == "" {
 		return ErrWebhookURLRequired
 	}
-
-	enabled := 0
-	if in.Enabled {
-		enabled = 1
-	}
-	now := time.Now().UTC().Format(time.RFC3339)
 	_, err = s.db.Exec(`
 		UPDATE integration_settings SET
-			webhook_enabled = ?, webhook_url = ?, webhook_bearer_enc = ?, webhook_events = ?, updated_at = ?
+			webhook_enabled = ?, webhook_url = ?, webhook_bearer_enc = ?, webhook_allow_private = ?, updated_at = ?
 		WHERE id = 1
-	`, enabled, hookURL, bearerEnc, eventsCSV, now)
+	`, boolInt(in.Enabled), hookURL, bearerEnc, pickBool(in.AllowPrivateNetwork, d.webhookAllowPrivate),
+		time.Now().UTC().Format(time.RFC3339))
 	return err
+}
+
+// signingGrace is how long the previous webhook signing secret still signs
+// after a rotation, so receivers can switch over without dropping events.
+const signingGrace = 24 * time.Hour
+
+// RotateWebhookSigningSecret generates a new signing secret and returns it.
+// It is shown once; the server keeps only ciphertext. The previous secret
+// keeps signing alongside for signingGrace.
+func (s *SettingsStore) RotateWebhookSigningSecret() (string, error) {
+	if !s.KeyConfigured() {
+		return "", ErrKeyMissing
+	}
+	if err := s.ensureRow(); err != nil {
+		return "", err
+	}
+	d, err := s.loadRow()
+	if err != nil {
+		return "", err
+	}
+	secret, err := NewSigningSecret()
+	if err != nil {
+		return "", err
+	}
+	enc, err := secrets.Seal(s.key, []byte(secret))
+	if err != nil {
+		return "", fmt.Errorf("encrypt webhook signing secret: %w", err)
+	}
+	prevUntil := ""
+	if len(d.signingEnc) > 0 {
+		prevUntil = time.Now().UTC().Add(signingGrace).Format(time.RFC3339)
+	}
+	_, err = s.db.Exec(`
+		UPDATE integration_settings SET
+			webhook_signing_secret_enc = ?, webhook_signing_prev_enc = ?, webhook_signing_prev_until = ?, updated_at = ?
+		WHERE id = 1
+	`, enc, d.signingEnc, prevUntil, time.Now().UTC().Format(time.RFC3339))
+	if err != nil {
+		return "", err
+	}
+	return secret, nil
 }
 
 func validateHTTPSURL(raw string) error {
@@ -369,86 +370,226 @@ func validateHTTPURL(raw string) error {
 	return nil
 }
 
-type resolvedSlack struct {
-	webhookURL string
-	events     string
-}
-
-type resolvedGotify struct {
-	baseURL string
-	token   string
-	events  string
-}
-
-type resolvedWebhook struct {
-	url    string
-	bearer string
-	events string
-}
-
-func (s *SettingsStore) resolveSlack() (*resolvedSlack, error) {
-	d, err := s.loadRow()
-	if err != nil {
-		return nil, err
-	}
-	if d == nil || d.slackEnabled == 0 {
-		return nil, nil
-	}
-	if len(d.slackURLEnc) == 0 {
-		return nil, ErrNotConfigured
-	}
+func (s *SettingsStore) open(enc []byte, what string) (string, error) {
 	if !s.KeyConfigured() {
-		return nil, ErrKeyMissing
+		return "", ErrKeyMissing
 	}
-	raw, err := secrets.Open(s.key, d.slackURLEnc)
+	raw, err := secrets.Open(s.key, enc)
 	if err != nil {
-		return nil, fmt.Errorf("decrypt slack webhook url: %w", err)
+		return "", fmt.Errorf("decrypt %s: %w", what, err)
 	}
-	return &resolvedSlack{webhookURL: string(raw), events: d.slackEvents}, nil
+	return string(raw), nil
 }
 
-func (s *SettingsStore) resolveGotify() (*resolvedGotify, error) {
+// sender returns the channel's sender from stored credentials, whether or
+// not the channel is switched on, and whether it is on.
+func (s *SettingsStore) sender(channel string) (channelSender, bool, error) {
 	d, err := s.loadRow()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if d == nil || d.gotifyEnabled == 0 {
-		return nil, nil
+	if d == nil {
+		return nil, false, ErrNotConfigured
 	}
-	if d.gotifyURL == "" || len(d.gotifyTokenEnc) == 0 {
-		return nil, ErrNotConfigured
-	}
-	if !s.KeyConfigured() {
-		return nil, ErrKeyMissing
-	}
-	raw, err := secrets.Open(s.key, d.gotifyTokenEnc)
-	if err != nil {
-		return nil, fmt.Errorf("decrypt gotify token: %w", err)
-	}
-	return &resolvedGotify{baseURL: d.gotifyURL, token: string(raw), events: d.gotifyEvents}, nil
-}
-
-func (s *SettingsStore) resolveWebhook() (*resolvedWebhook, error) {
-	d, err := s.loadRow()
-	if err != nil {
-		return nil, err
-	}
-	if d == nil || d.webhookEnabled == 0 {
-		return nil, nil
-	}
-	if d.webhookURL == "" {
-		return nil, ErrNotConfigured
-	}
-	bearer := ""
-	if len(d.webhookBearerEnc) > 0 {
-		if !s.KeyConfigured() {
-			return nil, ErrKeyMissing
+	switch channel {
+	case ChannelSlack:
+		if len(d.slackURLEnc) == 0 {
+			return nil, false, ErrNotConfigured
 		}
-		raw, err := secrets.Open(s.key, d.webhookBearerEnc)
+		u, err := s.open(d.slackURLEnc, "slack webhook url")
 		if err != nil {
-			return nil, fmt.Errorf("decrypt webhook bearer: %w", err)
+			return nil, false, err
 		}
-		bearer = string(raw)
+		return &SlackWebhook{WebhookURL: u, Client: httpClient()}, d.slackEnabled != 0, nil
+	case ChannelGotify:
+		if d.gotifyURL == "" || len(d.gotifyTokenEnc) == 0 {
+			return nil, false, ErrNotConfigured
+		}
+		tok, err := s.open(d.gotifyTokenEnc, "gotify token")
+		if err != nil {
+			return nil, false, err
+		}
+		return &Gotify{BaseURL: d.gotifyURL, Token: tok, Client: guardedClient(d.gotifyAllowPrivate != 0)}, d.gotifyEnabled != 0, nil
+	case ChannelWebhook:
+		if d.webhookURL == "" {
+			return nil, false, ErrNotConfigured
+		}
+		w := &GenericWebhook{URL: d.webhookURL, Client: guardedClient(d.webhookAllowPrivate != 0)}
+		if len(d.webhookBearerEnc) > 0 {
+			if w.Bearer, err = s.open(d.webhookBearerEnc, "webhook bearer"); err != nil {
+				return nil, false, err
+			}
+		}
+		if len(d.signingEnc) > 0 {
+			cur, err := s.open(d.signingEnc, "webhook signing secret")
+			if err != nil {
+				return nil, false, err
+			}
+			w.SigningSecrets = []string{cur}
+			if until, perr := time.Parse(time.RFC3339, d.signingPrevUntil); perr == nil && len(d.signingPrevEnc) > 0 && time.Now().Before(until) {
+				prev, err := s.open(d.signingPrevEnc, "previous webhook signing secret")
+				if err != nil {
+					return nil, false, err
+				}
+				w.SigningSecrets = append(w.SigningSecrets, prev)
+			}
+		}
+		return w, d.webhookEnabled != 0, nil
+	default:
+		return nil, false, fmt.Errorf("%w: unknown channel %q", ErrNotConfigured, channel)
 	}
-	return &resolvedWebhook{url: d.webhookURL, bearer: bearer, events: d.webhookEvents}, nil
+}
+
+// channelState reports whether a channel can send right now and, if not,
+// why ("not_configured", "disabled").
+func (s *SettingsStore) channelState(channel string) (bool, string, error) {
+	d, err := s.loadRow()
+	if err != nil {
+		return false, "", err
+	}
+	configured, enabled := false, false
+	if d != nil {
+		switch channel {
+		case ChannelSlack:
+			configured, enabled = len(d.slackURLEnc) > 0, d.slackEnabled != 0
+		case ChannelGotify:
+			configured, enabled = d.gotifyURL != "" && len(d.gotifyTokenEnc) > 0, d.gotifyEnabled != 0
+		case ChannelWebhook:
+			configured, enabled = d.webhookURL != "", d.webhookEnabled != 0
+		}
+	}
+	switch {
+	case !configured:
+		return false, ReasonNotConfigured, nil
+	case !enabled:
+		return false, ReasonChannelOff, nil
+	}
+	return true, "", nil
+}
+
+// Routes is which channels each event goes to: Routes[event][channel].
+type Routes map[string]map[string]bool
+
+// Routes returns the routing table. Events or channels without a stored row
+// default to email on and other channels off.
+func (s *SettingsStore) Routes() (Routes, error) {
+	out := Routes{}
+	for _, ev := range KnownEvents {
+		out[ev] = map[string]bool{}
+		for _, ch := range AllChannels {
+			out[ev][ch] = ch == ChannelEmail
+		}
+	}
+	rows, err := s.db.Query(`SELECT event, channel, enabled FROM notification_routes`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ev, ch string
+		var on int
+		if err := rows.Scan(&ev, &ch, &on); err != nil {
+			return nil, err
+		}
+		if m, ok := out[ev]; ok && isChannel(ch) {
+			m[ch] = on != 0
+		}
+	}
+	return out, rows.Err()
+}
+
+// SetRoutes stores the given cells; cells not named keep their value.
+func (s *SettingsStore) SetRoutes(r Routes) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for ev, chans := range r {
+		if !IsKnownEvent(ev) {
+			return fmt.Errorf("%w: %q", ErrInvalidEvent, ev)
+		}
+		for ch, on := range chans {
+			if !isChannel(ch) {
+				return fmt.Errorf("%w: unknown channel %q", ErrInvalidChannel, ch)
+			}
+			if _, err := tx.Exec(`
+				INSERT INTO notification_routes (event, channel, enabled) VALUES (?, ?, ?)
+				ON CONFLICT (event, channel) DO UPDATE SET enabled = excluded.enabled
+			`, ev, ch, boolInt(on)); err != nil {
+				return err
+			}
+		}
+	}
+	return tx.Commit()
+}
+
+// OpsEmail is the optional fixed address that receives admin alerts.
+func (s *SettingsStore) OpsEmail() (string, error) {
+	var addr string
+	err := s.db.QueryRow(`SELECT ops_email FROM notification_settings WHERE id = 1`).Scan(&addr)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return addr, err
+}
+
+// SetOpsEmail stores the ops address; "" removes it.
+func (s *SettingsStore) SetOpsEmail(addr string) error {
+	addr = strings.TrimSpace(addr)
+	if addr != "" {
+		parsed, err := netmail.ParseAddress(addr)
+		if err != nil || strings.ContainsFunc(addr, unicode.IsControl) || parsed.Address != addr {
+			return ErrInvalidOpsEmail
+		}
+	}
+	_, err := s.db.Exec(`
+		INSERT INTO notification_settings (id, ops_email, updated_at) VALUES (1, ?, ?)
+		ON CONFLICT (id) DO UPDATE SET ops_email = excluded.ops_email, updated_at = excluded.updated_at
+	`, addr, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// emailOptOuts returns the events userID switched off.
+func (s *SettingsStore) emailOptOuts(userID string) (map[string]bool, error) {
+	rows, err := s.db.Query(`SELECT event FROM user_notification_prefs WHERE user_id = ? AND enabled = 0`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var ev string
+		if err := rows.Scan(&ev); err != nil {
+			return nil, err
+		}
+		out[ev] = true
+	}
+	return out, rows.Err()
+}
+
+// AllOptOuts maps each user who opted out of something to those events.
+func (s *SettingsStore) AllOptOuts() (map[string][]string, error) {
+	rows, err := s.db.Query(`SELECT user_id, event FROM user_notification_prefs WHERE enabled = 0 ORDER BY user_id, event`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var uid, ev string
+		if err := rows.Scan(&uid, &ev); err != nil {
+			return nil, err
+		}
+		out[uid] = append(out[uid], ev)
+	}
+	return out, rows.Err()
+}
+
+func (s *SettingsStore) setEmailPref(userID, event string, enabled bool) error {
+	_, err := s.db.Exec(`
+		INSERT INTO user_notification_prefs (user_id, event, enabled, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, event) DO UPDATE SET enabled = excluded.enabled, updated_at = excluded.updated_at
+	`, userID, event, boolInt(enabled), time.Now().UTC().Format(time.RFC3339))
+	return err
 }

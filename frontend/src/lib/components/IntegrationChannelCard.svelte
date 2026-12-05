@@ -1,16 +1,19 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
+    import { getLocale } from '#lib/paraglide/runtime.js';
     import type { Snippet } from 'svelte';
     import Alert from '#lib/components/Alert.svelte';
     import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
     import * as m from '#lib/paraglide/messages.js';
-    import type { IntegrationEvent, PublicIntegrationChannel } from '#lib/sdk/types.js';
+    import type { PublicIntegrationChannel } from '#lib/sdk/types.js';
 
     /*
      * One outbound channel on Settings → Integrations, collapsed to a header row
      * until opened. Once the channel is configured the header carries its on/off
-     * toggle, so every channel's state is visible without opening it. Save and
-     * Send test share one form; the test action sends with the saved settings.
+     * toggle and its delivery status, so every channel's state is visible
+     * without opening it. Save and Send test share one form; the test action
+     * sends with the saved settings. Which events a channel receives is set on
+     * Settings → Notifications.
      */
     type ActionResult = { error?: string; ok?: boolean } | undefined;
 
@@ -19,8 +22,6 @@
         channelKey: 'slack' | 'gotify' | 'webhook';
         title: string;
         channel: PublicIntegrationChannel | undefined;
-        knownEvents: IntegrationEvent[];
-        eventLabels: Record<IntegrationEvent, string>;
         enableLabel: string;
         saveLabel: string;
         /** Form action names, e.g. `saveSlack` and `testSlack`. */
@@ -29,6 +30,8 @@
         saveResult: ActionResult;
         testResult: ActionResult;
         toggleResult: ActionResult;
+        /** Opens the card for another result shown inside it. */
+        openWhen?: boolean;
         savedMessage: string;
         testSentMessage: string;
         /** Lead text above the fields (optional). */
@@ -41,8 +44,6 @@
         channelKey,
         title,
         channel,
-        knownEvents,
-        eventLabels,
         enableLabel,
         saveLabel,
         saveAction,
@@ -50,6 +51,7 @@
         saveResult,
         testResult,
         toggleResult,
+        openWhen = false,
         savedMessage,
         testSentMessage,
         description,
@@ -63,11 +65,28 @@
         enabled = savedEnabled();
     });
 
-    let pending = $state<'save' | 'test' | null>(null);
+    let pending = $state<'save' | 'test' | 'other' | null>(null);
 
     const configured = $derived(channel?.configured ?? false);
-    const selectedCount = $derived(
-        knownEvents.filter((e) => (channel?.events ?? []).includes(e)).length
+
+    // One line on the collapsed row: how the channel has been doing.
+    const statusLine = $derived.by(() => {
+        const st = channel?.status;
+        if (!st) return '';
+        const when = (iso: string) => new Date(iso).toLocaleString(getLocale());
+        const parts: string[] = [];
+        const failedLast = st.last_failure_at && (!st.last_success_at || st.last_failure_at > st.last_success_at);
+        if (failedLast) parts.push(m.integration_status_failed({ when: when(st.last_failure_at!) }));
+        else if (st.last_success_at) parts.push(m.integration_status_delivered({ when: when(st.last_success_at) }));
+        else parts.push(m.integration_status_none());
+        if (st.pending > 0) parts.push(m.integration_status_pending({ count: String(st.pending) }));
+        return parts.join(' · ');
+    });
+    const lastError = $derived(
+        channel?.status?.last_failure_at &&
+            (!channel.status.last_success_at || channel.status.last_failure_at > channel.status.last_success_at)
+            ? channel.status.last_error
+            : ''
     );
 </script>
 
@@ -77,11 +96,8 @@
 
 <CollapsibleCard
     {title}
-    meta={m.settings_integration_events_selected({
-        count: String(selectedCount),
-        total: String(knownEvents.length)
-    })}
-    openWhen={Boolean(saveResult || testResult)}
+    meta={configured ? statusLine : undefined}
+    openWhen={Boolean(saveResult || testResult || openWhen)}
     notice={toggleResult?.error ? toggleError : undefined}
 >
     {#snippet trailing()}
@@ -123,6 +139,9 @@
     {#if description}
         <div class="text-sm text-base-content/70">{@render description()}</div>
     {/if}
+    {#if configured && lastError}
+        <Alert type="warning" message={m.integration_status_last_error({ error: lastError })} />
+    {/if}
     {#if saveResult?.error}
         <Alert type="error" message={saveResult.error} />
     {:else if saveResult?.ok}
@@ -139,7 +158,8 @@
         action="?/{saveAction}"
         class="grid grid-cols-1 gap-5"
         use:enhance={({ submitter }) => {
-            pending = submitter?.getAttribute('formaction') ? 'test' : 'save';
+            const formaction = submitter?.getAttribute('formaction');
+            pending = !formaction ? 'save' : formaction.endsWith(testAction) ? 'test' : 'other';
             return async ({ update }) => {
                 // Testing must not wipe edits the admin has not saved yet.
                 await update({ reset: pending === 'save' });
@@ -153,24 +173,6 @@
         {/if}
 
         {@render fields()}
-
-        <fieldset>
-            <legend class="mb-2 text-sm font-medium">{m.common_events()}</legend>
-            <div class="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-                {#each knownEvents as event (event)}
-                    <label class="flex cursor-pointer items-center gap-3 text-sm">
-                        <input
-                            type="checkbox"
-                            name="events"
-                            value={event}
-                            class="checkbox checkbox-sm checkbox-primary"
-                            checked={(channel?.events ?? []).includes(event)}
-                        />
-                        <span>{eventLabels[event] ?? event}</span>
-                    </label>
-                {/each}
-            </div>
-        </fieldset>
 
         <div
             class="flex flex-col-reverse gap-3 border-t border-base-300 pt-4 sm:flex-row sm:items-center sm:justify-between"

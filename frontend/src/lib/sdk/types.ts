@@ -412,7 +412,7 @@ export interface PublicSmtpSettings {
     resend_api_key_configured: boolean;
 }
 
-export type IntegrationEvent =
+export type NotificationEvent =
     | 'sop_published'
     | 'sop_rc'
     | 'sop_rejected'
@@ -423,12 +423,29 @@ export type IntegrationEvent =
     | 'audit_anchoring_changed'
     | 'backup_restored';
 
+export type NotificationChannel = 'email' | 'slack' | 'gotify' | 'webhook';
+export type NotificationAudience = 'readers' | 'approvers' | 'author' | 'admins';
+export type NotificationSeverity = 'info' | 'warning' | 'critical';
+export type NotificationGroup = 'lifecycle' | 'security' | 'operations';
+
+/** How a channel has been doing, from the delivery log. */
+export interface ChannelStatus {
+    last_success_at?: string;
+    last_failure_at?: string;
+    last_error?: string;
+    pending: number;
+}
+
 export interface PublicIntegrationChannel {
     enabled: boolean;
-    events: IntegrationEvent[];
     configured: boolean;
     secret_configured: boolean;
     url?: string;
+    /** Gotify and webhook only: may the channel send to a LAN or loopback address. */
+    allow_private_network: boolean;
+    /** Webhook only. */
+    signing_secret_configured?: boolean;
+    status: ChannelStatus;
 }
 
 export interface PublicIntegrationSettings {
@@ -436,7 +453,92 @@ export interface PublicIntegrationSettings {
     slack: PublicIntegrationChannel;
     gotify: PublicIntegrationChannel;
     webhook: PublicIntegrationChannel;
-    known_events: IntegrationEvent[];
+}
+
+/** One row of Settings → Notifications: an event and where it goes. */
+export interface NotificationMatrixRow {
+    type: NotificationEvent;
+    group: NotificationGroup;
+    severity: NotificationSeverity;
+    audience: NotificationAudience;
+    email_mandatory: boolean;
+    audience_count: number;
+    routes: Partial<Record<NotificationChannel, boolean>>;
+}
+
+export interface NotificationMatrix {
+    channels: Record<NotificationChannel, { available: boolean; reason?: string }>;
+    events: NotificationMatrixRow[];
+    ops_email: string;
+}
+
+export interface NotificationDelivery {
+    channel: NotificationChannel;
+    recipient_kind: 'user' | 'address' | 'channel';
+    recipient: string;
+    recipient_name?: string;
+    locale: string;
+    reason: string;
+}
+
+export interface NotificationSkip {
+    channel: NotificationChannel;
+    recipient_kind?: 'user' | 'address' | 'channel';
+    recipient?: string;
+    recipient_name?: string;
+    reason: string;
+}
+
+export interface NotificationRender {
+    channel: NotificationChannel;
+    locale: string;
+    email?: { subject: string; body: string };
+    payload?: unknown;
+}
+
+export interface NotificationPreview {
+    deliveries: NotificationDelivery[];
+    skips: NotificationSkip[];
+    renders: NotificationRender[];
+}
+
+export type DeliveryStatus = 'pending' | 'retrying' | 'sent' | 'dead' | 'cancelled';
+
+export interface DeliveryRecord {
+    id: string;
+    event_id: string;
+    event: NotificationEvent | 'test';
+    channel: NotificationChannel;
+    recipient_kind: string;
+    recipient: string;
+    recipient_name?: string;
+    locale: string;
+    status: DeliveryStatus;
+    attempts: number;
+    last_error?: string;
+    sop_id?: string;
+    sop_title?: string;
+    version_id?: string;
+    version?: number;
+    created_at: string;
+    next_attempt_at?: string;
+    delivered_at?: string;
+}
+
+export interface DeliveryFilter {
+    status?: DeliveryStatus | '';
+    channel?: NotificationChannel | '';
+    event?: NotificationEvent | '';
+    limit?: number;
+    offset?: number;
+}
+
+/** An email a user can get, and whether they get it. */
+export interface EmailPreference {
+    event: NotificationEvent;
+    audience: NotificationAudience;
+    mandatory: boolean;
+    enabled: boolean;
 }
 
 /** Error reporting to Sentry or GlitchTip (Settings → Error reporting). */
