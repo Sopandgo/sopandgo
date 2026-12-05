@@ -2,7 +2,7 @@ package mail
 
 import (
 	"net/smtp"
-	"strings"
+	"time"
 )
 
 func NewSmtpSender(host, port, username, password, from string) *SmtpSender {
@@ -15,15 +15,25 @@ func NewSmtpSender(host, port, username, password, from string) *SmtpSender {
 	}
 }
 
+// Send delivers one message built by BuildMessage. Sender and recipients may
+// carry a display name; the SMTP envelope uses their bare addresses.
 func (s *SmtpSender) Send(to []string, subject string, body string) error {
+	envelopeFrom, err := envelopeAddress(s.from)
+	if err != nil {
+		return err
+	}
+	msg, err := BuildMessage(s.from, to, subject, body, time.Now())
+	if err != nil {
+		return err
+	}
+	envelopeTo := make([]string, 0, len(to))
+	for _, raw := range to {
+		addr, err := envelopeAddress(raw)
+		if err != nil {
+			return err
+		}
+		envelopeTo = append(envelopeTo, addr)
+	}
 	auth := smtp.PlainAuth("", s.username, s.password, s.host)
-	addr := s.host + ":" + s.port
-
-	// Standard SMTP message format
-	msg := []byte("To: " + strings.Join(to, ",") + "\r\n" +
-		"Subject: " + subject + "\r\n" +
-		"\r\n" +
-		body + "\r\n")
-
-	return smtp.SendMail(addr, auth, s.from, to, msg)
+	return smtp.SendMail(s.host+":"+s.port, auth, envelopeFrom, envelopeTo, msg)
 }

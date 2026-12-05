@@ -259,6 +259,9 @@ func (s *SMTPSettingsStore) SaveResend(in SaveResendInput) error {
 	if !s.KeyConfigured() {
 		return ErrSMTPKeyMissing
 	}
+	if _, err := parseAddress(in.FromAddress); err != nil {
+		return err
+	}
 	var existingKeyEnc []byte
 	err := s.db.QueryRow(`SELECT api_key_enc FROM resend_settings WHERE id = 1`).Scan(&existingKeyEnc)
 	hasRow := true
@@ -328,6 +331,9 @@ type SaveSMTPInput struct {
 func (s *SMTPSettingsStore) Save(in SaveSMTPInput) error {
 	if !s.KeyConfigured() {
 		return ErrSMTPKeyMissing
+	}
+	if _, err := parseAddress(in.FromAddress); err != nil {
+		return err
 	}
 	var existingPwdEnc []byte
 	err := s.db.QueryRow(`SELECT password_enc FROM smtp_settings WHERE id = 1`).Scan(&existingPwdEnc)

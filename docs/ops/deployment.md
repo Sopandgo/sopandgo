@@ -102,7 +102,7 @@ Outgoing mail (user invites, password resets, sign-in codes, publish notices) is
 
 1. Set `SECRET_ENCRYPTION_KEY` as above (required to save any stored secret and to send).
 2. Sign in as **admin**, open **Settings → Email** (`/admin/settings/email`).
-3. For **SMTP**: enter host, port, username, password, and from-address, then save.
+3. For **SMTP**: enter host, port, username, password, and from-address, then save. The from-address must be one valid address, optionally with a name (`noreply@lab.example` or `Lab <noreply@lab.example>`); a bare `noreply` or a name without angle brackets is refused. The same rule applies to Resend. An older saved value that breaks it makes every send fail until you correct it and save again.
 4. For **Resend**: create an API key in the Resend dashboard, enter from-address and API key, then save. Use a verified domain (or Resend’s test sender for trials).
 5. Switch the transport on in its card header, then use **Send test email** to verify connectivity.
 
@@ -116,11 +116,11 @@ Channel credentials are **not** set via env vars (no `SLACK_WEBHOOK_URL` / `GOTI
 
 | Channel | What you configure | Delivery |
 | --- | --- | --- |
-| Slack | Incoming Webhook URL (HTTPS), enable toggle, event checkboxes | POST `{"text":"..."}` |
-| Gotify | Server base URL + application token, enable, events | POST `{url}/message?token=...` |
+| Slack | Incoming Webhook URL (HTTPS), enable toggle, event checkboxes | POST `{"text":"..."}`; `&`, `<` and `>` in SOP titles and reasons are escaped, so they can't mention `@channel` or add links |
+| Gotify | Server base URL + application token, enable, events | POST `{url}/message` with the token in the `X-Gotify-Key` header (never in the URL, so proxy logs don't record it) |
 | Generic webhook | Destination URL, optional bearer token (enter `-` to clear), enable, events | POST JSON envelope (`event`, `occurred_at`, `title`, `message`, `url`, `sop_id`, …) |
 
-**Events:** `sop_published`, `sop_rc`, `sop_rejected`, `backup_s3_failed`, `integrity_check_failed`, `break_glass_used` (an admin was reset with `recover-admin`), `audit_anchor_failed`, `audit_anchoring_changed` (anchoring switched on, off, or reconfigured), and `backup_restored` (a restore replaced the audit log). New channels subscribe to all of them. Channels saved before these events existed keep their saved choice, so tick the new events on each channel. Use **Send test** per channel to verify. Delivery failures are audited and never roll back SOP publish/promote/reject.
+**Events:** `sop_published`, `sop_rc`, `sop_rejected`, `backup_s3_failed`, `integrity_check_failed`, `break_glass_used` (an admin was reset with `recover-admin`), `audit_anchor_failed`, `audit_anchoring_changed` (anchoring switched on, off, or reconfigured), and `backup_restored` (a restore replaced the audit log). New channels subscribe to all of them. Channels saved before these events existed keep their saved choice, so tick the new events on each channel. Use **Send test** per channel to verify. Delivery failures are audited and never roll back SOP publish/promote/reject. A failure names only the scheme and host of the destination: the Slack webhook path, Gotify token and webhook bearer never appear in the error, the server log or the audit entry.
 
 If you **rotate** `SECRET_ENCRYPTION_KEY`, existing ciphertext becomes undecryptable; sign in as admin and **re-enter the SMTP password and/or Resend API key**, plus any Slack/Gotify/webhook secrets, then save. Authenticator apps stop working too: admins sign in with a recovery code, users with an emailed code if the policy allows email, and then set up their app again; reset normal users from **Admin → Users** and admins with [`recover-admin`](#locked-out-admin-break-glass).
 

@@ -101,7 +101,7 @@ func TestService_SendSOPPublishedEmail(t *testing.T) {
 	auditor := &MockAuditor{}
 	service, _ := NewService(sender, auditor)
 
-	err := service.SendSOPPublishedEmail("reader@demo.local", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "en")
+	err := service.SendSOPPublishedEmail("reader@demo.local", "reader-1", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "en")
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestService_SendSOPPublishedEmail_GermanKeepsTitle(t *testing.T) {
 	auditor := &MockAuditor{}
 	service, _ := NewService(sender, auditor)
 
-	err := service.SendSOPPublishedEmail("reader@demo.local", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "de")
+	err := service.SendSOPPublishedEmail("reader@demo.local", "reader-1", "Rae", "Water Protocol", 2, "Add the rinse step", "http://lab/sops/1/v/latest", "de")
 	if err != nil {
 		t.Fatalf("send: %v", err)
 	}

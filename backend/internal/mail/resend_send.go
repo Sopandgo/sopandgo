@@ -15,7 +15,7 @@ func (s *SMTPSettingsStore) sendResendEmail(to []string, subject, body string) e
 	_, err = client.Emails.Send(&resend.SendEmailRequest{
 		From:    from,
 		To:      to,
-		Subject: subject,
+		Subject: cleanHeaderText(subject),
 		Text:    body,
 	})
 	if err != nil {

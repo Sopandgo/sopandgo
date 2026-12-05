@@ -58,7 +58,7 @@ func (s *Server) handleAdminPutSMTPSettings(w http.ResponseWriter, r *http.Reque
 		case errors.Is(err, mail.ErrSMTPKeyMissing):
 			http.Error(w, err.Error(), http.StatusPreconditionFailed)
 			return
-		case errors.Is(err, mail.ErrSMTPPasswordRequired):
+		case errors.Is(err, mail.ErrSMTPPasswordRequired), errors.Is(err, mail.ErrInvalidAddress):
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		default:
