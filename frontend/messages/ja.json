@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "このバージョンを作成",
   "notifications_reason_backup_restored": "バックアップの復元で取り消し",
   "notifications_reason_channel_off": "チャネルがオフ",
-  "notifications_reason_demo_mode": "デモ：何も送信されません",
   "notifications_reason_inactive": "アカウント無効",
   "notifications_reason_mail_off": "メール未設定",
   "notifications_reason_no_author": "作成者不明",

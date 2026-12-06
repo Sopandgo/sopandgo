@@ -1,6 +1,8 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
+  import { page } from '$app/state';
   import Alert from '#lib/components/Alert.svelte';
+  import DemoLocked from '#lib/components/DemoLocked.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
   import Card from './Card.svelte';
@@ -102,7 +104,7 @@
           </div>
         </div>
 
-        <div>
+        <DemoLocked locked={page.data.demo}>
           <form
             method="POST"
             action="?/revokeUserSessions"
@@ -130,7 +132,7 @@
               {m.sessions_revoke()}
             </button>
           </form>
-        </div>
+        </DemoLocked>
       </li>
     {:else}
       <li class="p-6 text-sm text-base-content/70">{m.sessions_empty()}</li>

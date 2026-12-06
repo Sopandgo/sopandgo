@@ -253,7 +253,7 @@ func main() {
 	// The seeder refuses to start it on a data directory that holds real data.
 	demoMode := strings.EqualFold(strings.TrimSpace(os.Getenv("DEMO_MODE")), "true")
 	if demoMode {
-		log.Println("DEMO_MODE is on: the API refuses writes, password sign-in and the admin area; mail and notifications are off")
+		log.Println("DEMO_MODE is on: the API refuses writes and password sign-in, the admin area is read-only, and mail and notifications are off")
 	}
 
 	config := api.Config{

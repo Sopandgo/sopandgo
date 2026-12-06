@@ -1,9 +1,11 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
+    import { page } from '$app/state';
     import { getLocale } from '#lib/paraglide/runtime.js';
     import type { Snippet } from 'svelte';
     import Alert from '#lib/components/Alert.svelte';
     import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import * as m from '#lib/paraglide/messages.js';
     import type { PublicIntegrationChannel } from '#lib/sdk/types.js';
 
@@ -116,6 +118,7 @@
                 }}
             >
                 <input type="hidden" name="channel" value={channelKey} />
+                <DemoLocked locked={page.data.demo}>
                 <label class="flex cursor-pointer items-center gap-2 text-sm">
                     <!-- The word repeats the toggle's state for sighted users; the checkbox conveys it to assistive tech. -->
                     <span class="text-base-content/70" aria-hidden="true">
@@ -130,6 +133,7 @@
                         onchange={(e) => e.currentTarget.form?.requestSubmit()}
                     />
                 </label>
+                </DemoLocked>
             </form>
         {:else}
             <span class="badge badge-outline">{m.common_not_configured()}</span>
@@ -182,6 +186,7 @@
         >
             <p class="text-xs text-base-content/70">{m.settings_integrations_test_hint()}</p>
             <!-- Save comes first in the DOM so Enter in a field saves rather than tests. -->
+            <DemoLocked locked={page.data.demo}>
             <div class="flex flex-col gap-2 sm:flex-row-reverse">
                 <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
                     {#if pending === 'save'}
@@ -205,6 +210,7 @@
                     {/if}
                 </button>
             </div>
+            </DemoLocked>
         </div>
     </form>
 </CollapsibleCard>

@@ -33,7 +33,6 @@ const BACKEND_REASONS = [
     'not_configured',
     'mail_off',
     'no_author',
-    'demo_mode',
     'backup_restored'
 ];
 

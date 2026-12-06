@@ -1,7 +1,9 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { tick } from 'svelte';
+  import { page } from '$app/state';
   import Alert from '#lib/components/Alert.svelte';
+  import DemoLocked from '#lib/components/DemoLocked.svelte';
   import LocaleSelect from '#lib/components/LocaleSelect.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import type { UserRole } from '#lib/sdk/types.js';
@@ -59,6 +61,7 @@
     </Alert>
   {/if}
 
+  <DemoLocked block locked={page.data.demo}>
   <form
     method="POST"
     action="?/registerUser"
@@ -148,4 +151,5 @@
       </div>
     </fieldset>
   </form>
+  </DemoLocked>
 </div>

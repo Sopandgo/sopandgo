@@ -3,7 +3,7 @@
   "final_state": "rc",
   "change_summaries": [
     "Initial release",
-    "Added biological indicator test and cycle log"
+    "Added biological indicator test, cycle settings, a loading guide and the cycle log"
   ],
   "read_by": { "researcher": [1] }
 }

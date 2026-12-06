@@ -4,8 +4,23 @@
  * calls these and stays thin.
  */
 
-/** The two roles a demo visitor can view the app as. */
-export type DemoRole = 'viewer' | 'auditor';
+/** The roles a demo visitor can view the app as. The admin can only read, like the others. */
+export type DemoRole = 'viewer' | 'auditor' | 'admin';
+
+/** Every DemoRole, in the order the banner offers them. */
+export const DEMO_ROLES: readonly DemoRole[] = ['viewer', 'auditor', 'admin'];
+
+/** True for a role the demo session endpoint accepts. */
+export function isDemoRole(value: string): value is DemoRole {
+    return (DEMO_ROLES as readonly string[]).includes(value);
+}
+
+/** Where a visitor lands after switching to a role: the part of the app that role shows off. */
+export function demoRoleLanding(role: DemoRole): string {
+    if (role === 'auditor') return '/audit-logs';
+    if (role === 'admin') return '/admin/settings';
+    return '/sops';
+}
 
 /** Matches the API's demo session lifetime: refresh tokens last four hours. */
 export const DEMO_SESSION_SECONDS = 4 * 60 * 60;
@@ -37,7 +52,7 @@ export function demoSessionToOpen(demo: boolean, signedIn: boolean): DemoRole | 
     return 'viewer';
 }
 
-/** The role the banner's switch moves to from the current one. */
+/** The role the switch moves to when the form names none: researcher and auditor swap, anything else goes to the researcher. */
 export function otherDemoRole(role: string): DemoRole {
     return role === 'viewer' ? 'auditor' : 'viewer';
 }

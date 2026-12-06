@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
     DEMO_INSTALL_URL,
+    DEMO_ROLES,
     demoCookieOptions,
+    demoRoleLanding,
     demoSessionToOpen,
     isDemoMode,
     isDemoReadOnlyError,
+    isDemoRole,
     otherDemoRole
 } from './demo';
 
@@ -41,6 +44,27 @@ describe('otherDemoRole', () => {
 
     it('falls back to the researcher for any other role', () => {
         expect(otherDemoRole('admin')).toBe('viewer');
+    });
+});
+
+describe('isDemoRole', () => {
+    it('accepts the three roles the demo session endpoint opens', () => {
+        expect(DEMO_ROLES).toEqual(['viewer', 'auditor', 'admin']);
+        for (const role of DEMO_ROLES) expect(isDemoRole(role)).toBe(true);
+    });
+
+    it('refuses any other role, in any case', () => {
+        for (const role of ['editor', 'approver', '', 'Admin', 'VIEWER']) {
+            expect(isDemoRole(role)).toBe(false);
+        }
+    });
+});
+
+describe('demoRoleLanding', () => {
+    it('sends each role to the part of the app it shows off', () => {
+        expect(demoRoleLanding('viewer')).toBe('/sops');
+        expect(demoRoleLanding('auditor')).toBe('/audit-logs');
+        expect(demoRoleLanding('admin')).toBe('/admin/settings');
     });
 });
 

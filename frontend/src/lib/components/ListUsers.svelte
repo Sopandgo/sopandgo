@@ -1,6 +1,8 @@
 <script lang="ts">
     import Alert from '#lib/components/Alert.svelte';
     import { enhance } from '$app/forms';
+    import { page } from '$app/state';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import Avatar from '#lib/components/Avatar.svelte';
     import ToggleUserStatus from './ToggleUserStatus.svelte';
     import ResetUserTwoFactor from './ResetUserTwoFactor.svelte';
@@ -106,6 +108,7 @@
                         </div>
                     </div>
 
+                    <DemoLocked locked={page.data.demo}>
                     <div
                         class="flex w-full flex-col flex-nowrap gap-3 md:w-auto md:flex-row md:flex-wrap md:items-center md:justify-end md:gap-4"
                     >
@@ -172,6 +175,7 @@
                             <ToggleUserStatus currentUserId={currentUserId} user={user} />
                         </div>
                     </div>
+                    </DemoLocked>
                 </li>
             {:else}
                 <li class="p-6 text-sm text-base-content/70">{m.users_empty()}</li>

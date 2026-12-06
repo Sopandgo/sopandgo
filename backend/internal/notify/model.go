@@ -61,5 +61,4 @@ const (
 	ReasonNotConfigured = "not_configured" // the channel is not set up
 	ReasonMailOff       = "mail_off"       // no email transport is switched on
 	ReasonNoAuthor      = "no_author"      // the version's author is unknown
-	ReasonDemoMode      = "demo_mode"      // a public demo sends nothing
 )

@@ -4,12 +4,13 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import { DownloadIcon, LoaderCircleIcon, ShieldCheckIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { getLocale } from '#lib/paraglide/runtime.js';
     import type { AdminIntegrity, AnchorFinding } from '#lib/sdk/types.js';
 
-    let { form } = $props();
+    let { data, form } = $props();
 
     let running = $state(false);
 
@@ -96,10 +97,20 @@
                     };
                 }}
             >
-                <a href={resolve('admin/integrity/evidence')} class="btn" title={m.integrity_evidence_help()} data-sveltekit-reload>
-                    <DownloadIcon class="w-4 h-4" />
-                    {m.integrity_evidence_download()}
-                </a>
+                {#if data.demo}
+                    <!-- A link cannot be disabled; the demo API refuses the bundle. -->
+                    <DemoLocked>
+                        <button type="button" class="btn">
+                            <DownloadIcon class="w-4 h-4" />
+                            {m.integrity_evidence_download()}
+                        </button>
+                    </DemoLocked>
+                {:else}
+                    <a href={resolve('admin/integrity/evidence')} class="btn" title={m.integrity_evidence_help()} data-sveltekit-reload>
+                        <DownloadIcon class="w-4 h-4" />
+                        {m.integrity_evidence_download()}
+                    </a>
+                {/if}
                 <button type="submit" class="btn btn-primary" disabled={running}>
                     {#if running}
                         <LoaderCircleIcon class="w-5 h-5 animate-spin" />

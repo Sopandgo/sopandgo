@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "Bu sürümü yazdı",
   "notifications_reason_backup_restored": "Yedekten geri yükleme ile iptal edildi",
   "notifications_reason_channel_off": "Kanal kapalı",
-  "notifications_reason_demo_mode": "Demo: hiçbir şey gönderilmez",
   "notifications_reason_inactive": "Hesap devre dışı",
   "notifications_reason_mail_off": "E-posta ayarlanmadı",
   "notifications_reason_no_author": "Yazar bilinmiyor",

@@ -2,7 +2,7 @@
   "tags": ["Molecular Biology"],
   "change_summaries": [
     "Initial release",
-    "Expanded casting steps and added gel documentation"
+    "Expanded casting steps, added gel documentation, a lane plan and troubleshooting"
   ],
   "read_by": { "researcher": [2] },
   "favorited_by": ["researcher"]

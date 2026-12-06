@@ -5,6 +5,7 @@
     import BrandLogo from '#lib/components/BrandLogo.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import {
         brandName,
@@ -169,10 +170,12 @@
                 </fieldset>
 
                 <div class="flex flex-col sm:flex-row sm:justify-end">
-                    <button type="submit" class="btn btn-primary w-full sm:w-auto" disabled={!canSave}>
-                        {#if saving}<span class="loading loading-spinner loading-xs"></span>{/if}
-                        {m.branding_save()}
-                    </button>
+                    <DemoLocked locked={page.data.demo}>
+                        <button type="submit" class="btn btn-primary w-full sm:w-auto" disabled={!canSave}>
+                            {#if saving}<span class="loading loading-spinner loading-xs"></span>{/if}
+                            {m.branding_save()}
+                        </button>
+                    </DemoLocked>
                 </div>
             </form>
         </div>
@@ -225,15 +228,19 @@
                             required
                         />
                     </label>
-                    <button type="submit" class="btn" disabled={uploading || !logoFile?.length}>
-                        {#if uploading}<span class="loading loading-spinner loading-xs"></span>{/if}
-                        {m.branding_logo_upload()}
-                    </button>
+                    <DemoLocked locked={page.data.demo}>
+                        <button type="submit" class="btn" disabled={uploading || !logoFile?.length}>
+                            {#if uploading}<span class="loading loading-spinner loading-xs"></span>{/if}
+                            {m.branding_logo_upload()}
+                        </button>
+                    </DemoLocked>
                 </form>
 
                 {#if branding?.has_logo}
                     <form method="POST" action="?/removeLogo" use:enhance>
-                        <button type="submit" class="btn btn-ghost w-full sm:w-auto">{m.branding_logo_remove()}</button>
+                        <DemoLocked locked={page.data.demo}>
+                            <button type="submit" class="btn btn-ghost w-full sm:w-auto">{m.branding_logo_remove()}</button>
+                        </DemoLocked>
                     </form>
                 {/if}
             </div>
@@ -265,15 +272,17 @@
                     };
                 }}
             >
-                <button
-                    type="button"
-                    class="btn btn-ghost text-error w-full sm:w-auto"
-                    disabled={!isCustomBranding(branding)}
-                    onclick={() => (resetOpen = true)}
-                >
-                    <RotateCcwIcon size={16} aria-hidden="true" />
-                    {m.branding_reset_button()}
-                </button>
+                <DemoLocked locked={page.data.demo}>
+                    <button
+                        type="button"
+                        class="btn btn-ghost text-error w-full sm:w-auto"
+                        disabled={!isCustomBranding(branding)}
+                        onclick={() => (resetOpen = true)}
+                    >
+                        <RotateCcwIcon size={16} aria-hidden="true" />
+                        {m.branding_reset_button()}
+                    </button>
+                </DemoLocked>
                 <ConfirmDialog title={m.branding_reset_confirm_title()} bind:open={resetOpen} busy={resetting}>
                     <p>{m.branding_reset_confirm_body({ product: DEFAULT_BRAND_NAME })}</p>
                     {#snippet confirm()}

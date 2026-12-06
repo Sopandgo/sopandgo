@@ -140,7 +140,7 @@ An admin can send unexpected errors to Sentry or GlitchTip under **Settings → 
 - **The DSN is public while reporting is on.** `GET /api/error-reporting/config` returns it without a session, because the SvelteKit server reads it there and browsers need it. A DSN only allows sending events to one project; anyone who can reach the instance can send noise to it.
 - **Browser reporting** is a separate switch, off by default. When it is on, every page carries the DSN and browsers load the Sentry script and send their errors directly, so the Sentry or GlitchTip server sees each browser's IP address, as with any web request.
 - **Kept across a restore:** restoring a backup keeps the running instance's settings, so a lab's errors never go to the project named in another instance's backup.
-- **Not on the public demo:** the demo's admin area is closed and its database is wiped at every start, so it never reports errors.
+- **Not on the public demo:** the demo's admin area is read-only and its database is wiped at every start, so reporting can never be switched on there.
 
 ## Branding
 
@@ -207,18 +207,18 @@ A hash chain catches an edited row, but not someone who rewrites the database an
 
 What demo mode guarantees:
 
-- **Writes are refused in the API, not only in the UI.** A guard in front of every route answers `403 demo_read_only` to anything but a read. The only writes it lets through are opening a demo session, refreshing it and signing out. A request sent straight to `/sopandgo/api/*` is refused the same way. The guard also covers routes added later, because it wraps the whole router.
-- **Password sign-in is disabled.** Password login, both 2FA steps and password reset are refused, so the known demo passwords and `admin`/`admin` give no token. Visitors get a session only through the demo endpoint, which signs in one of two fixed accounts: the researcher (a viewer) or the auditor. It does not exist when demo mode is off.
-- **The admin area is closed** for every role, admin included, except the two audit log reads. Those still need `audit:read`. Admin reads with side effects, such as the integrity scan or the backup export, are refused too.
+- **Writes are refused in the API, not only in the UI.** A guard in front of every route answers `403 demo_read_only` to anything but a read. The only writes it lets through are opening a demo session, refreshing it, signing out, and rendering a notification preview, which stores and sends nothing. A request sent straight to `/sopandgo/api/*` is refused the same way. The guard also covers routes added later, because it wraps the whole router.
+- **Password sign-in is disabled.** Password login, both 2FA steps and password reset are refused, so the known demo passwords and `admin`/`admin` give no token. Visitors get a session only through the demo endpoint, which signs in one of three fixed accounts: the researcher (a viewer), the auditor, or the demo admin. It does not exist when demo mode is off.
+- **The admin area is read-only.** The demo admin can open users, sessions, integrity and every settings page, and nothing in it can be saved. Under `/api/admin/*` the guard answers only the reads on its own list, each with its usual scope: settings return secrets masked, as they do on any instance, and the session list carries no addresses or browsers. The backup export (the whole database, password hashes included) and the audit evidence bundle stay refused for every role. A new admin read stays closed until it is added to the list. The integrity check re-hashes every file and writes an audit event, so it is limited to about two runs a minute per visitor address.
 - **Visitors do not see each other.** Audit log responses replace IP addresses, browsers (user agents) and email addresses with `redacted`. Stored rows are unchanged, so the hash chain still verifies.
-- **No outbound traffic from the server.** Mail and Slack, Gotify and webhook notifications are no-ops, whatever the stored settings say. If the operator configures Umami, visitors' browsers load its tracker and send it page views (paths without query strings or fragments) and two demo events.
+- **No outbound traffic from the server.** Mail and Slack, Gotify and webhook notifications are no-ops, whatever the stored settings say. The example destinations the seeder saves use `.invalid` hosts, which never resolve, and its delivery log is written without sending anything. If the operator configures Umami, visitors' browsers load its tracker and send it page views (paths without query strings or fragments) and two demo events.
 - **Analytics stays on the demo.** The Umami variables are ignored unless demo mode is on, so a lab instance never loads analytics, whatever its environment says.
 - **State lasts at most one reset cycle.** Every start wipes and reseeds the data directory. Demo sessions expire after 4 hours, so a leaked refresh token is short-lived even between resets.
 - **A real instance is not wiped by mistake.** The seeder wipes only a data directory carrying the `.demo-instance` marker it wrote itself, and refuses to start on any other directory that holds data.
 
 What it does not guarantee:
 
-- Reads are open to anyone who reaches the demo, including every seeded SOP, PDF and audit event (redacted). Put nothing on a demo that should not be public.
+- Reads are open to anyone who reaches the demo, including every seeded SOP, PDF, audit event (redacted), the user list and the admin settings pages. Put nothing on a demo that should not be public, and configure no real SMTP, S3 or integration on it.
 - The per-address rate limits see the visitor only when the outer proxy is listed in `TRUSTED_PROXIES`. Otherwise they see the proxy's address, and every visitor shares one limit.
 - Demo mode does not limit read volume. Abuse protection beyond the session rate limit is the host's job.
 

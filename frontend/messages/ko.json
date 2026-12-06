@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "이 버전을 작성함",
   "notifications_reason_backup_restored": "백업 복원으로 취소됨",
   "notifications_reason_channel_off": "채널 꺼짐",
-  "notifications_reason_demo_mode": "데모: 아무것도 보내지 않음",
   "notifications_reason_inactive": "계정 비활성화됨",
   "notifications_reason_mail_off": "이메일 미설정",
   "notifications_reason_no_author": "작성자 알 수 없음",

@@ -58,9 +58,9 @@ Analysis of PCR products and genomic DNA.
 2. **Prepare Samples:** Mix DNA with loading dye on a piece of parafilm or in a tube.
 3. **Load:** Carefully pipette samples into the wells.
 
-* **Reference:** Figure 1 shows the application of a PCR product.
+* **Reference:** Figure 1 shows how to load a sample into a well.
 
-![PCR reaction product being applied to an agarose gel. (c) Karolina Fok / Wikimedia Commons / CC BY 4.0](assets/agarose-gel-application.jpg)
+![Side view of a sample being loaded: the pipette tip sits just inside a well under the buffer, and the sample, heavy with loading dye, sinks into the well. The wells are at the black electrode.](assets/gel-well-loading.png)
 
 4. **Run:** Set the power supply to 100V. Run for 45 minutes or until the dye reaches the end.
 

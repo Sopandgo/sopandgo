@@ -14,6 +14,7 @@ import (
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/secrets"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
 	_ "modernc.org/sqlite"
@@ -131,9 +132,13 @@ var demoUsers = []demoUser{
 	{userResearcher, "Demo Research Assistant", "researcher@demo.local", auth.RoleViewer},
 }
 
-// demoAuditor is seeded only with DEMO_MODE, so public demo visitors can view
-// the audit log. It never signs or favorites, so sop.json cannot name it.
-var demoAuditor = demoUser{"auditor", "Demo Auditor", "auditor@demo.local", auth.RoleAuditor}
+// demoOnlyUsers are seeded only with DEMO_MODE, so public demo visitors can
+// view the audit log and look around the admin area. The demo API refuses
+// their writes. They never sign or favorite, so sop.json cannot name them.
+var demoOnlyUsers = []demoUser{
+	{"auditor", "Demo Auditor", "auditor@demo.local", auth.RoleAuditor},
+	{"admin", "Demo Administrator", "admin@demo.local", auth.RoleAdmin},
+}
 
 // demoManifest is the optional sop.json next to an SOP's version-N.md files.
 // See backend/demo/README.md for the format.
@@ -164,8 +169,8 @@ func main() {
 }
 
 // seed inserts demo users and every SOP under sopsRoot into dataDir. It does
-// nothing when dataDir already holds app.db. withAuditor adds the demo auditor.
-func seed(dataDir, sopsRoot string, withAuditor bool) error {
+// nothing when dataDir already holds app.db. demoMode adds demoOnlyUsers.
+func seed(dataDir, sopsRoot string, demoMode bool) error {
 	log.Println("seeding demo data")
 
 	if err := os.MkdirAll(dataDir, 0755); err != nil {
@@ -194,8 +199,13 @@ func seed(dataDir, sopsRoot string, withAuditor bool) error {
 
 	avatarsDir := filepath.Join(filepath.Dir(sopsRoot), "avatars")
 	users := demoUsers
-	if withAuditor {
-		users = append(slices.Clone(demoUsers), demoAuditor)
+	if demoMode {
+		// The API looks up the bootstrap admin by name at start-up, but only
+		// creates it while no admin exists. Create it before the demo admin.
+		if err := authService.EnsureAdminUser(); err != nil {
+			return fmt.Errorf("failed to create the bootstrap admin: %w", err)
+		}
+		users = append(slices.Clone(demoUsers), demoOnlyUsers...)
 	}
 	userIDs, err := ensureDemoUsers(authService, avatarsDir, users)
 	if err != nil {
@@ -219,6 +229,13 @@ func seed(dataDir, sopsRoot string, withAuditor bool) error {
 		if err := seedOneSOP(sopService, sopDir, userIDs, tagIDs); err != nil {
 			log.Printf("ERR: failed seeding %s: %v", f.Name(), err)
 			failures = append(failures, fmt.Errorf("%s: %w", f.Name(), err))
+		}
+	}
+
+	if demoMode {
+		key, _ := secrets.KeyFromEnv()
+		if err := seedDemoConfig(store.DB, auditLogger, authService, sopService, userIDs, key, demoOrigin()); err != nil {
+			failures = append(failures, fmt.Errorf("demo settings: %w", err))
 		}
 	}
 

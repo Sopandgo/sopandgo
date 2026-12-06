@@ -171,8 +171,6 @@ export function reasonLabel(reason: string): string {
             return m.notifications_reason_mail_off();
         case 'no_author':
             return m.notifications_reason_no_author();
-        case 'demo_mode':
-            return m.notifications_reason_demo_mode();
         case 'backup_restored':
             return m.notifications_reason_backup_restored();
         default:

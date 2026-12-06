@@ -779,21 +779,33 @@ func TestNotifications_GotifyPriorityFollowsSeverityAndOpensTheSOP(t *testing.T)
 	}
 }
 
-func TestNotifications_DemoModePlansNothing(t *testing.T) {
+// A demo shows the plan a lab with the same settings would get, so the
+// routing table and the preview have something to show, but it queues and
+// sends nothing.
+func TestNotifications_DemoModePlansButSendsNothing(t *testing.T) {
 	l := newLab(t, testenv.WithDemoMode())
-	p, err := l.env.Notify.Preview(notifyEvent("backup_s3_failed", "x"))
+	ev := notifyEvent("backup_s3_failed", "x")
+	p, err := l.env.Notify.Preview(ev)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Deliveries) != 0 {
-		t.Fatalf("a demo delivers nothing: %+v", p.Deliveries)
-	}
-	for _, s := range p.Skips {
-		if s.Reason != "demo_mode" {
-			t.Errorf("skip %+v: want demo_mode", s)
+	admins := 0
+	for _, d := range p.Deliveries {
+		if d.Channel == "email" && d.Reason == "admin" {
+			admins++
 		}
 	}
-	if len(p.Skips) != 4 {
-		t.Errorf("one skip per channel, got %+v", p.Skips)
+	if admins == 0 {
+		t.Fatalf("the demo preview plans no admin email: %+v", p)
+	}
+
+	l.env.Notify.Emit(l.env.Ctx, ev)
+	l.deliver()
+	var queued int
+	if err := l.env.Store.DB.QueryRow(`SELECT COUNT(*) FROM notification_outbox`).Scan(&queued); err != nil {
+		t.Fatal(err)
+	}
+	if queued != 0 || len(l.sent.list) != 0 {
+		t.Fatalf("a demo queued %d deliveries and sent %d emails, want none", queued, len(l.sent.list))
 	}
 }

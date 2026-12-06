@@ -3,6 +3,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
     import { MailIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -88,6 +89,7 @@
     {#if configured(kind)}
         <form method="POST" action="?/setDelivery" use:enhance={deliverySubmit}>
             <input type="hidden" name="transport" value={kind} />
+            <DemoLocked locked={data.demo}>
             <label class="flex cursor-pointer items-center gap-2 text-sm">
                 <!-- The word repeats the toggle's state for sighted users; the checkbox conveys it to assistive tech. -->
                 <span class="text-base-content/70" aria-hidden="true">
@@ -107,6 +109,7 @@
                     }}
                 />
             </label>
+            </DemoLocked>
         </form>
     {:else}
         <span class="badge badge-outline">{m.common_not_configured()}</span>
@@ -235,9 +238,11 @@
             </label>
 
             <div class="flex flex-col border-t border-base-300 pt-4 sm:flex-row sm:justify-end md:col-span-2">
-                <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
-                    {@render buttonLabel(pending === 'smtp', m.common_save(), m.common_saving())}
-                </button>
+                <DemoLocked locked={data.demo}>
+                    <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
+                        {@render buttonLabel(pending === 'smtp', m.common_save(), m.common_saving())}
+                    </button>
+                </DemoLocked>
             </div>
         </form>
     </CollapsibleCard>
@@ -291,9 +296,11 @@
             </label>
 
             <div class="flex flex-col border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
-                <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
-                    {@render buttonLabel(pending === 'resend', m.settings_save_resend(), m.common_saving())}
-                </button>
+                <DemoLocked locked={data.demo}>
+                    <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
+                        {@render buttonLabel(pending === 'resend', m.settings_save_resend(), m.common_saving())}
+                    </button>
+                </DemoLocked>
             </div>
         </form>
     </CollapsibleCard>
@@ -322,9 +329,11 @@
                         autocomplete="email"
                         placeholder="you@example.com"
                     />
-                    <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
-                        {@render buttonLabel(pending === 'test', m.common_send_test(), m.common_sending())}
-                    </button>
+                    <DemoLocked locked={data.demo}>
+                        <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
+                            {@render buttonLabel(pending === 'test', m.common_send_test(), m.common_sending())}
+                        </button>
+                    </DemoLocked>
                 </div>
             </form>
         </div>

@@ -174,12 +174,22 @@ func TestAPI_ErrorReportingTestEvent(t *testing.T) {
 	}
 }
 
-func TestAPI_ErrorReportingAdminRoutesAreClosedInDemoMode(t *testing.T) {
+// On a demo the admin can look at the page, but not turn reporting on or send a test event.
+func TestAPI_ErrorReportingAdminRoutesAreReadOnlyInDemoMode(t *testing.T) {
 	env := testenv.New(t, testenv.WithDemoMode())
 	token := adminToken(t, env)
 	rec := errorReportingRequest(t, env, http.MethodGet, "/api/admin/settings/error-reporting", token, nil)
-	if rec.Code != http.StatusForbidden {
+	if rec.Code != http.StatusOK {
 		t.Fatalf("demo GET = %d", rec.Code)
+	}
+	for _, w := range []struct{ method, path string }{
+		{http.MethodPut, "/api/admin/settings/error-reporting"},
+		{http.MethodPost, "/api/admin/settings/error-reporting/test"},
+	} {
+		rec = errorReportingRequest(t, env, w.method, w.path, token, map[string]any{"enabled": true, "dsn": "https://key@sentry.example/1"})
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("demo %s %s = %d, want 403", w.method, w.path, rec.Code)
+		}
 	}
 	rec = errorReportingRequest(t, env, http.MethodGet, "/api/error-reporting/config", "", nil)
 	if rec.Code != http.StatusOK {

@@ -101,4 +101,4 @@ This is an independent open-source project and is not affiliated with any employ
 
 ### Third-Party Assets
 
-Demo data includes media used under other licenses. Credits and links are in `backend/demo/sops/87de1162-589b-4c91-8c37-8fae346a1ccc/assets/ATTRIBUTIONS.md`. The Gopher image is based on the Go Gopher created by Renee French, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+The Gopher image is based on the Go Gopher created by Renee French, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

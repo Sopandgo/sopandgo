@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "Skrev den här versionen",
   "notifications_reason_backup_restored": "Avbruten av en återställning från backup",
   "notifications_reason_channel_off": "Kanalen avstängd",
-  "notifications_reason_demo_mode": "Demo: inget skickas",
   "notifications_reason_inactive": "Kontot inaktiverat",
   "notifications_reason_mail_off": "E-post inte konfigurerad",
   "notifications_reason_no_author": "Okänd författare",

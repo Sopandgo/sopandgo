@@ -3,6 +3,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import IntegrationChannelCard from '#lib/components/IntegrationChannelCard.svelte';
     import { WebhookIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -240,11 +241,13 @@
                     <code class="break-all rounded-box bg-base-200 p-2 font-mono text-xs">{newSecret}</code>
                 {/if}
                 <div>
-                    <button type="submit" formaction="?/rotateSigning" class="btn btn-sm">
-                        {integrations?.webhook?.signing_secret_configured
-                            ? m.settings_webhook_signing_rotate()
-                            : m.settings_webhook_signing_create()}
-                    </button>
+                    <DemoLocked locked={data.demo}>
+                        <button type="submit" formaction="?/rotateSigning" class="btn btn-sm">
+                            {integrations?.webhook?.signing_secret_configured
+                                ? m.settings_webhook_signing_rotate()
+                                : m.settings_webhook_signing_create()}
+                        </button>
+                    </DemoLocked>
                 </div>
             </div>
         {/snippet}

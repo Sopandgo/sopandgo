@@ -1251,7 +1251,6 @@
   "notifications_reason_author": "Napsal tuto verzi",
   "notifications_reason_backup_restored": "Zrušeno obnovením zálohy",
   "notifications_reason_channel_off": "Kanál vypnut",
-  "notifications_reason_demo_mode": "Demo: nic se neodesílá",
   "notifications_reason_inactive": "Účet deaktivován",
   "notifications_reason_mail_off": "E-mail není nastaven",
   "notifications_reason_no_author": "Autor neznámý",

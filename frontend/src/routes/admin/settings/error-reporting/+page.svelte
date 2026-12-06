@@ -3,6 +3,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import { BugIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import type { ErrorReportingSettings } from '#lib/sdk/types.js';
@@ -145,6 +146,7 @@
                 >
                     <p class="text-xs text-base-content/70">{m.settings_integrations_test_hint()}</p>
                     <!-- Save comes first in the DOM so Enter in a field saves rather than tests. -->
+                    <DemoLocked locked={data.demo}>
                     <div class="flex flex-col gap-2 sm:flex-row-reverse">
                         <button type="submit" class="btn btn-primary w-full sm:w-auto" disabled={pending !== null}>
                             {#if pending === 'save'}
@@ -168,6 +170,7 @@
                             {/if}
                         </button>
                     </div>
+                    </DemoLocked>
                 </div>
             </form>
         </div>

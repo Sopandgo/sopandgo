@@ -6,6 +6,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import EmptyState from '#lib/components/EmptyState.svelte';
     import { BellIcon, InboxIcon, RotateCcwIcon, SendIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -223,14 +224,16 @@
                 </label>
 
                 <div class="flex justify-end border-t border-base-300 pt-4">
-                    <button type="submit" class="btn btn-primary" disabled={saving}>
-                        {#if saving}
-                            <span class="loading loading-spinner loading-xs"></span>
-                            {m.common_saving()}
-                        {:else}
-                            {m.common_save()}
-                        {/if}
-                    </button>
+                    <DemoLocked locked={data.demo}>
+                        <button type="submit" class="btn btn-primary" disabled={saving}>
+                            {#if saving}
+                                <span class="loading loading-spinner loading-xs"></span>
+                                {m.common_saving()}
+                            {:else}
+                                {m.common_save()}
+                            {/if}
+                        </button>
+                    </DemoLocked>
                 </div>
             </form>
         </Card>
@@ -359,14 +362,16 @@
                             <input type="hidden" name="event" value={preview.input?.event} />
                             <input type="hidden" name="version_id" value={preview.input?.version_id} />
                             <span class="text-sm text-base-content/70">{m.notifications_send_to_me()}</span>
-                            {#each NOTIFICATION_CHANNELS as channel (channel)}
-                                {#if matrix.channels[channel]?.available}
-                                    <button type="submit" name="channel" value={channel} class="btn btn-sm">
-                                        <SendIcon class="size-4" />
-                                        {channelLabel(channel)}
-                                    </button>
-                                {/if}
-                            {/each}
+                            <DemoLocked locked={data.demo}>
+                                {#each NOTIFICATION_CHANNELS as channel (channel)}
+                                    {#if matrix.channels[channel]?.available}
+                                        <button type="submit" name="channel" value={channel} class="btn btn-sm">
+                                            <SendIcon class="size-4" />
+                                            {channelLabel(channel)}
+                                        </button>
+                                    {/if}
+                                {/each}
+                            </DemoLocked>
                         </form>
                     {/if}
                 {/if}
@@ -469,10 +474,12 @@
                                         {#if d.status === 'dead' || d.status === 'cancelled'}
                                             <form method="POST" action="?/resend" use:enhance>
                                                 <input type="hidden" name="id" value={d.id} />
-                                                <button type="submit" class="btn btn-ghost btn-sm">
-                                                    <RotateCcwIcon class="size-4" />
-                                                    {m.notifications_resend()}
-                                                </button>
+                                                <DemoLocked locked={data.demo}>
+                                                    <button type="submit" class="btn btn-ghost btn-sm">
+                                                        <RotateCcwIcon class="size-4" />
+                                                        {m.notifications_resend()}
+                                                    </button>
+                                                </DemoLocked>
                                             </form>
                                         {/if}
                                     </td>

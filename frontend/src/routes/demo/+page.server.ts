@@ -1,5 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
-import { otherDemoRole, type DemoRole } from '#lib/demo.js';
+import { demoRoleLanding, isDemoRole, otherDemoRole, type DemoRole } from '#lib/demo.js';
 import type { Actions, PageServerLoad } from './$types';
 
 // Only the demo banner's form action lives here.
@@ -14,8 +14,7 @@ export const actions: Actions = {
         if (!locals.demo) throw error(404, 'Not found');
 
         const asked = String((await request.formData()).get('role') ?? '');
-        const role: DemoRole =
-            asked === 'viewer' || asked === 'auditor' ? asked : otherDemoRole(locals.user?.role ?? '');
+        const role: DemoRole = isDemoRole(asked) ? asked : otherDemoRole(locals.user?.role ?? '');
 
         await locals.api.auth.logout();
         try {
@@ -26,6 +25,6 @@ export const actions: Actions = {
             // and the banner says the switch failed.
             throw redirect(303, '/sops?demo_switch=failed');
         }
-        throw redirect(303, role === 'auditor' ? '/audit-logs' : '/sops');
+        throw redirect(303, demoRoleLanding(role));
     }
 };

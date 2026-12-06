@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "Escribió esta versión",
   "notifications_reason_backup_restored": "Cancelado por una restauración de copia",
   "notifications_reason_channel_off": "Canal desactivado",
-  "notifications_reason_demo_mode": "Demo: no se envía nada",
   "notifications_reason_inactive": "Cuenta desactivada",
   "notifications_reason_mail_off": "Correo no configurado",
   "notifications_reason_no_author": "Autor desconocido",

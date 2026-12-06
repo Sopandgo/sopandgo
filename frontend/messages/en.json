@@ -1251,7 +1251,6 @@
   "notifications_reason_author": "Wrote this version",
   "notifications_reason_backup_restored": "Cancelled by a backup restore",
   "notifications_reason_channel_off": "Channel switched off",
-  "notifications_reason_demo_mode": "Demo: nothing is sent",
   "notifications_reason_inactive": "Account deactivated",
   "notifications_reason_mail_off": "Email not set up",
   "notifications_reason_no_author": "Author unknown",

@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "Napisał tę wersję",
   "notifications_reason_backup_restored": "Anulowane przez przywrócenie kopii",
   "notifications_reason_channel_off": "Kanał wyłączony",
-  "notifications_reason_demo_mode": "Demo: nic nie jest wysyłane",
   "notifications_reason_inactive": "Konto dezaktywowane",
   "notifications_reason_mail_off": "E-mail nieskonfigurowany",
   "notifications_reason_no_author": "Autor nieznany",
