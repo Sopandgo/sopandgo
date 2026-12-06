@@ -2,6 +2,21 @@
 
 All notable releases of SOPandGO are documented here. The project follows semantic versioning for tagged releases from **1.0.0** onward.
 
+## 1.5.0
+
+SOPs with several images show every one of them, and the public demo shows the admin area, read-only.
+
+- **Images on busy pages.** The API allowed one visitor a burst of only ten requests. A page view costs the page's own loads plus two requests per image, so an SOP with a few figures could show its last image as broken. The burst is now 60. The limit of 20 requests a second stays.
+- **Admin area on the public demo.** With `DEMO_MODE=true`, the demo banner switches to a third role, admin. The admin can open users, sessions, the audit log, integrity and every settings page, but cannot save anything; save, test, revoke and run controls are locked with a note. The notification matrix and preview show the real plan instead of a `demo_mode` reason, and still nothing is sent. The integrity check runs at most twice per 30 seconds per address, and the demo refuses request bodies over 64 KiB.
+- **Example admin settings on the public demo.** The demo seeds notification routing, an ops address, an email a user switched off, and a deactivated user. With `SECRET_ENCRYPTION_KEY` set, it also configures SMTP, Slack and a signed webhook on `.invalid` hosts, with a delivery history that includes one failed Slack message. Without the key, those pages show their missing-key warnings instead.
+- **Demo SOPs.** Each sample SOP has a figure, and most have new tables, such as a flowchart, a gel loading plan or an example log. Where an SOP has two versions, the additions are in v2, so the Changes view shows them. A `SEED_DEMO_DATA` trial gets them too. The two Creative Commons photos are replaced with drawings made for the project.
+
+### Upgrading from 1.4.x
+
+- There is no migration. Export a backup, then `docker compose pull` and `docker compose up -d`. There are no new environment variables, and `docker-compose.yml` is unchanged.
+- A demo deployment (`DEMO_MODE=true`) reseeds on every start and picks up the new data. To show the example email and integrations, set `SECRET_ENCRYPTION_KEY` on the demo host. Behind a proxy, set `TRUSTED_PROXIES`, or every visitor shares one set of limits.
+- A trial install that already has data keeps its seeded SOPs. The seeder only runs while `app.db` does not exist.
+
 ## 1.4.0
 
 Authors can write SOPs without knowing Markdown, and admins decide on one page who hears about each event. Uploaded files can no longer run as part of SOPandGO.
