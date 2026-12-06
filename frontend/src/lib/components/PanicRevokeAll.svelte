@@ -1,7 +1,9 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
   import { tick } from 'svelte';
+  import { page } from '$app/state';
   import Alert from '#lib/components/Alert.svelte';
+  import DemoLocked from '#lib/components/DemoLocked.svelte';
   import * as m from '#lib/paraglide/messages.js';
   import Card from './Card.svelte';
 
@@ -45,6 +47,7 @@
         </div>
       {/if}
 
+      <DemoLocked block locked={page.data.demo}>
       <form
         method="POST"
         action="?/revokeAllSessions"
@@ -93,5 +96,6 @@
           </button>
         </div>
       </form>
+      </DemoLocked>
     </div>
 </Card>

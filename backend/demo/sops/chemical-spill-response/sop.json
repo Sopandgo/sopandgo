@@ -2,7 +2,7 @@
   "tags": ["Safety"],
   "change_summaries": [
     "Initial release",
-    "Added spill size triage and incident reporting"
+    "Added spill size triage, a decision chart, neutralizers and an example incident report"
   ],
   "read_by": { "researcher": [1] },
   "favorited_by": ["researcher"]

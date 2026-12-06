@@ -21,7 +21,10 @@ var ErrMailOff = errkind.New(errkind.Conflict, "no email transport is switched o
 type Service struct {
 	store   *SettingsStore
 	auditor Auditor
-	// silent drops every notification (demo mode). Set before serving.
+	// silent drops every notification (demo mode): Emit queues nothing, the
+	// worker sends nothing and SendPreview refuses. Plan, Preview and Matrix
+	// still answer from the stored settings, so a demo shows what a lab would
+	// get. Set before serving.
 	silent bool
 
 	dir      Directory

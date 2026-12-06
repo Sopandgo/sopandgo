@@ -106,7 +106,7 @@ Revocation is handled at three levels of granularity. When a revocation event oc
 
 ## 4. Middleware & RBAC
 
-With `DEMO_MODE=true`, a **demo guard** wraps the whole router and runs before routing and before this chain. Reads pass, except under `/api/admin/*`, where only `GET` on the two audit log endpoints passes. Writes pass only for `POST /api/demo/session`, `POST /api/auth/refresh` and `POST /api/auth/logout`. Everything else gets `403` with the error code `demo_read_only` (error kind `DemoReadOnly`).
+With `DEMO_MODE=true`, a **demo guard** wraps the whole router and runs before routing and before this chain. Reads pass, except under `/api/admin/*`, where only `GET` on the routes in `demoAdminReads` (`internal/api/demo.go`) passes: the audit log, users, sessions, integrity, backup status and the settings reads. The backup export and the audit evidence bundle are not on it. Writes pass only for `POST /api/demo/session`, `POST /api/auth/refresh`, `POST /api/auth/logout` and `POST /api/admin/notifications/preview`, which only renders. The scope checks below still apply to everything that passes. The guard also limits `GET /api/admin/integrity` to about two runs a minute per visitor address, and caps the body of every write it lets through at 64 KiB. Everything else gets `403` with the error code `demo_read_only` (error kind `DemoReadOnly`).
 
 Outside the demo guard, and so outside everything else, the **error reporting middleware** (`internal/errreport`) recovers panics and, while an admin has error reporting on, reports panics and server errors. It never reads tokens or cookies, and its events carry no request data. `GET /api/error-reporting/config` is public, like branding: it returns the DSN only while reporting is on, and a DSN only allows sending events.
 
@@ -126,7 +126,7 @@ The Go backend uses a "Chain of Responsibility" for API protection:
 
 ## 4b. Demo sessions
 
-With `DEMO_MODE=true`, `POST /api/demo/session` with `{"role": "viewer" | "auditor"}` signs in `researcher@demo.local` or `auditor@demo.local` without a password. Any other role is `400`. It returns an access token, a refresh token and `refresh_expires_in` (4 hours, `DemoSessionLifetime`), and writes the normal `login` audit event. It has its own rate limiter of about ten sessions a minute per visitor address, resolved as described under proxy awareness above. Behind Coolify or Traefik, that needs `TRUSTED_PROXIES`. The route is registered only in demo mode, so it is `404` otherwise.
+With `DEMO_MODE=true`, `POST /api/demo/session` with `{"role": "viewer" | "auditor" | "admin"}` signs in `researcher@demo.local`, `auditor@demo.local` or `admin@demo.local` without a password. The admin token can only read, because the guard refuses its writes like any other. Any other role is `400`. It returns an access token, a refresh token and `refresh_expires_in` (4 hours, `DemoSessionLifetime`), and writes the normal `login` audit event. It has its own rate limiter of about ten sessions a minute per visitor address, resolved as described under proxy awareness above. Behind Coolify or Traefik, that needs `TRUSTED_PROXIES`. The route is registered only in demo mode, so it is `404` otherwise.
 
 The SvelteKit hook opens a researcher session for a visitor without one and keeps an existing session, so a returning visitor keeps their role. The banner's role switch signs out and opens a session for the other role. Locale and theme stay in cookies, as for guests, and logout is hidden.
 

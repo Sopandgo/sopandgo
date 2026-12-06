@@ -6,7 +6,7 @@ Status: accepted (2026-11-20)
 
 The public demo should show how visitors use it: which pages they open, whether they switch to the auditor view, whether they follow the install link. Lab instances are a different matter. Page analytics there would record what employees read and when, which is a works-council and data-protection question that the lab, not SOPandGO, has to answer. A lab admin could also turn it on by copying a demo's environment by mistake.
 
-The demo cannot be configured in the admin UI: demo mode closes the admin area and wipes the database at every start.
+The demo cannot be configured in the admin UI: demo mode refuses every admin write and wipes the database at every start.
 
 ## Decision
 

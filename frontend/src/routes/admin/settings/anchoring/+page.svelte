@@ -5,6 +5,7 @@
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import { AnchorIcon, CalendarClock, StampIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { getLocale } from '#lib/paraglide/runtime.js';
@@ -171,9 +172,11 @@
                 </div>
 
                 <form method="POST" action="?/run" use:enhance={submitting('run')} class="flex justify-end">
-                    <button type="submit" class="btn" disabled={pending !== null}>
-                        {@render buttonLabel(pending === 'run', m.anchoring_run(), m.anchoring_running())}
-                    </button>
+                    <DemoLocked locked={data.demo}>
+                        <button type="submit" class="btn" disabled={pending !== null}>
+                            {@render buttonLabel(pending === 'run', m.anchoring_run(), m.anchoring_running())}
+                        </button>
+                    </DemoLocked>
                 </form>
             </div>
         </Card>
@@ -294,6 +297,7 @@
                 {/if}
 
                 <div class="flex flex-col gap-2 border-t border-base-300 pt-5 md:col-span-2 sm:flex-row sm:justify-end">
+                    <DemoLocked locked={data.demo}>
                     {#if probe}
                         <button type="submit" class="btn" disabled={pending !== null}>
                             {@render buttonLabel(pending === 'save', m.anchoring_test_again(), m.anchoring_testing())}
@@ -312,6 +316,7 @@
                             {@render buttonLabel(pending === 'save', enabled ? m.common_save() : m.anchoring_enable(), m.anchoring_testing())}
                         </button>
                     {/if}
+                    </DemoLocked>
                 </div>
             </form>
 
@@ -319,9 +324,11 @@
                 <form method="POST" action="?/disable" use:enhance={submitting('disable')} class="card-body border-t border-base-300 pt-5">
                     <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <p class="text-sm text-base-content/70">{m.anchoring_disable_help()}</p>
-                        <button type="button" class="btn text-error" onclick={() => (disableOpen = true)} disabled={pending !== null}>
-                            {m.anchoring_disable()}
-                        </button>
+                        <DemoLocked locked={data.demo}>
+                            <button type="button" class="btn text-error" onclick={() => (disableOpen = true)} disabled={pending !== null}>
+                                {m.anchoring_disable()}
+                            </button>
+                        </DemoLocked>
                     </div>
                     <ConfirmDialog title={m.anchoring_disable_title()} bind:open={disableOpen} busy={pending === 'disable'}>
                         <Alert type="warning" message={m.anchoring_disable_warning()} />

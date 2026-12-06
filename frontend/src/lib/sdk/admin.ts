@@ -200,6 +200,8 @@ export const admin = (client: Client) => ({
         const res = await client.fetch('/admin/integrity', { 
             method: 'GET'
         });
+        // The public demo limits how often one visitor runs the check.
+        if (res.status === 429) throw new Error('TOO_MANY_ATTEMPTS');
         if (!res.ok) throw new Error('INTEGRITY_CHECK_FAILED');
         return await res.json();
     },

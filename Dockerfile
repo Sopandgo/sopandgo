@@ -38,7 +38,7 @@ COPY backend/ .
 
 # Build the main application and the data seeder
 RUN go build -o /sopandgo ./cmd/sopandgo
-RUN go build -o /seeder ./cmd/seed-demo-data/main.go
+RUN go build -o /seeder ./cmd/seed-demo-data
 
 # --- Stage 3: Final Runtime Image ---
 FROM node:22-slim

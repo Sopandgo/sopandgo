@@ -383,7 +383,7 @@ func TestRunDemoModeIgnoresSeedDemoData(t *testing.T) {
 	}
 }
 
-func TestDemoAuditorOnlyInDemoMode(t *testing.T) {
+func TestDemoOnlyUsersOnlyInDemoMode(t *testing.T) {
 	demoDir, normalDir := t.TempDir(), t.TempDir()
 	if err := run(settings{DemoMode: "true"}, demoDir, shippedSOPs); err != nil {
 		t.Fatalf("demo run: %v", err)
@@ -393,12 +393,23 @@ func TestDemoAuditorOnlyInDemoMode(t *testing.T) {
 	}
 
 	demoAuth, _ := openSeeded(t, demoDir)
-	auditor, _, err := demoAuth.GetUserByEmail("auditor@demo.local")
-	if err != nil || auditor.Role != auth.RoleAuditor || auditor.DisplayName != "Demo Auditor" {
-		t.Fatalf("demo auditor = %+v, %v; want Demo Auditor with role auditor", auditor, err)
-	}
 	normalAuth, _ := openSeeded(t, normalDir)
-	if _, _, err := normalAuth.GetUserByEmail("auditor@demo.local"); err == nil {
-		t.Fatal("normal seed created the demo auditor")
+	for _, want := range []struct{ email, name, role string }{
+		{"auditor@demo.local", "Demo Auditor", auth.RoleAuditor},
+		{"admin@demo.local", "Demo Administrator", auth.RoleAdmin},
+	} {
+		got, _, err := demoAuth.GetUserByEmail(want.email)
+		if err != nil || got.Role != want.role || got.DisplayName != want.name {
+			t.Errorf("demo %s = %+v, %v; want %s with role %s", want.email, got, err, want.name, want.role)
+		}
+		if _, _, err := normalAuth.GetUserByEmail(want.email); err == nil {
+			t.Errorf("normal seed created %s", want.email)
+		}
+	}
+
+	// The API resolves the bootstrap admin by name at start-up and only creates
+	// it while no admin exists, so the demo admin must not replace it.
+	if _, _, err := demoAuth.GetUserByEmail("admin"); err != nil {
+		t.Errorf("demo seed has no bootstrap admin: %v", err)
 	}
 }

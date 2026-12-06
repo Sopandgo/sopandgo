@@ -4,6 +4,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Card from '#lib/components/Card.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import LocaleSelect from '#lib/components/LocaleSelect.svelte';
     import { SettingsIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -71,7 +72,9 @@
                 </label>
                 <LocaleSelect id="org-locale" value={form?.saveDefaultLocale?.locale ?? smtp?.default_locale ?? 'en'} />
                 <div class="flex flex-col sm:flex-row sm:justify-end">
-                    <button type="submit" class="btn btn-primary w-full sm:w-auto">{m.locale_save()}</button>
+                    <DemoLocked locked={data.demo}>
+                        <button type="submit" class="btn btn-primary w-full sm:w-auto">{m.locale_save()}</button>
+                    </DemoLocked>
                 </div>
             </form>
         </div>
@@ -138,10 +141,12 @@
                         {/each}
                     </fieldset>
                     <div class="flex flex-col sm:flex-row sm:justify-end">
-                        <button type="submit" class="btn w-full sm:w-auto" disabled={saving || selected === current}>
-                            {#if saving}<span class="loading loading-spinner loading-xs"></span>{/if}
-                            {m.security_policy_save()}
-                        </button>
+                        <DemoLocked locked={data.demo}>
+                            <button type="submit" class="btn w-full sm:w-auto" disabled={saving || selected === current}>
+                                {#if saving}<span class="loading loading-spinner loading-xs"></span>{/if}
+                                {m.security_policy_save()}
+                            </button>
+                        </DemoLocked>
                     </div>
                 </form>
             {/if}

@@ -38,7 +38,7 @@ The person who caused an event is never emailed about it. Deactivated users and 
 
 ## Routing
 
-`notification_routes` holds one switch per event and channel. Migration 33 seeded it from the old per-channel event lists and switched email on for every event. `Plan` returns each delivery with its reason (`approver`, `reader`, `author`, `admin`, `ops_address`, `routed`) and each skip with its reason (`route_off`, `channel_off`, `not_configured`, `mail_off`, `actor`, `inactive`, `no_email`, `opted_out`, `no_author`, `demo_mode`). Settings → Notifications, `POST /api/admin/notifications/preview` and `sopandgo notify plan` all show this plan.
+`notification_routes` holds one switch per event and channel. Migration 33 seeded it from the old per-channel event lists and switched email on for every event. `Plan` returns each delivery with its reason (`approver`, `reader`, `author`, `admin`, `ops_address`, `routed`) and each skip with its reason (`route_off`, `channel_off`, `not_configured`, `mail_off`, `actor`, `inactive`, `no_email`, `opted_out`, `no_author`). Settings → Notifications, `POST /api/admin/notifications/preview` and `sopandgo notify plan` all show this plan.
 
 ## Outbox
 
@@ -81,7 +81,8 @@ Every channel sends through `postJSON` (`post.go`). Its errors name the destinat
 2. **`Service.Emit` / `Plan` / `Preview`**: route an event; `Preview` also renders every message in every language involved, and sends nothing.
 3. **`Service.DeliverDue` / `Start`**: the outbox worker.
 4. **`Service.SendPreview` / `SendTest`**: send one message to the signed-in admin on one channel, with the stored settings, even if the channel is switched off.
-5. **`Service.Silence`**: demo mode. Every channel is skipped with `demo_mode` and `SendTest` returns `ErrSilenced`, whatever the stored settings say.
+5. **`Service.Silence`**: demo mode. `Emit` queues nothing, `DeliverDue` sends nothing, and `SendPreview` and `SendTest` return `ErrSilenced`, whatever the stored settings say. `Plan`, `Preview` and `Matrix` still answer from the stored settings, so a demo shows the routing a lab with those settings would get.
+6. **`Service.RecordHistory`**: writes a plan's deliveries as finished rows (sent or dead) without sending. Only the demo seeder uses it, to give the delivery log and the channels' status a history.
 
 What each channel receives is pinned by golden files in `testdata/` (the webhook envelope, and Slack, Gotify and email in English, German and Japanese). After a deliberate change, run `go test ./internal/notify -run TestGolden -update` and review the diff.
 

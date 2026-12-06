@@ -18,9 +18,30 @@ import (
 
 // demoWriteAllowlist is every non-GET route the demo accepts.
 var demoWriteAllowlist = map[string]bool{
-	"POST /api/demo/session": true,
-	"POST /api/auth/refresh": true,
-	"POST /api/auth/logout":  true,
+	"POST /api/demo/session":                true,
+	"POST /api/auth/refresh":                true,
+	"POST /api/auth/logout":                 true,
+	"POST /api/admin/notifications/preview": true,
+}
+
+// demoAdminReads are the admin routes, besides the audit log reads, that the
+// demo admin may read. Kept apart from the guard's list on purpose: adding a
+// route there without adding it here fails the write sweep below.
+var demoAdminReads = map[string]bool{
+	"GET /api/admin/users":                    true,
+	"GET /api/admin/sessions":                 true,
+	"GET /api/admin/integrity":                true,
+	"GET /api/admin/audit-anchoring":          true,
+	"GET /api/admin/settings/email":           true,
+	"GET /api/admin/settings/smtp":            true,
+	"GET /api/admin/settings/security":        true,
+	"GET /api/admin/settings/integrations":    true,
+	"GET /api/admin/settings/error-reporting": true,
+	"GET /api/admin/settings/backup-s3":       true,
+	"GET /api/admin/notifications":            true,
+	"GET /api/admin/notifications/deliveries": true,
+	"GET /api/admin/notifications/opt-outs":   true,
+	"GET /api/admin/backups/status":           true,
 }
 
 func isReadMethod(method string) bool {
@@ -71,6 +92,7 @@ func demoEnv(t *testing.T) (*testenv.Env, *demoClient, map[string]string) {
 	env := testenv.New(t, testenv.WithDemoMode())
 	env.SeedTestUser(t, "demo-researcher", "researcher@demo.local", auth.RoleViewer)
 	env.SeedTestUser(t, "demo-auditor", "auditor@demo.local", auth.RoleAuditor)
+	env.SeedTestUser(t, "demo-admin", "admin@demo.local", auth.RoleAdmin)
 
 	tokens := map[string]string{}
 	for _, role := range []string{auth.RoleAdmin, auth.RoleEditor, auth.RoleApprover, auth.RoleAuditor, auth.RoleViewer} {
@@ -83,7 +105,7 @@ func demoEnv(t *testing.T) (*testenv.Env, *demoClient, map[string]string) {
 
 // TestDemoMode_RefusesEveryWrite: with demo mode on, the API itself refuses
 // every write outside the allowlist, for every role including admin, and the
-// whole admin area except the audit log reads.
+// admin area except the audit log and the admin reads on the demo list.
 func TestDemoMode_RefusesEveryWrite(t *testing.T) {
 	env, c, tokens := demoEnv(t)
 
@@ -91,7 +113,7 @@ func TestDemoMode_RefusesEveryWrite(t *testing.T) {
 	for _, route := range env.API.Routes() {
 		method, path := splitRoute(t, route)
 		admin := strings.HasPrefix(path, "/api/admin/")
-		if demoWriteAllowlist[route] || (isReadMethod(method) && !admin) || auditLogRoutes[route] {
+		if demoWriteAllowlist[route] || (isReadMethod(method) && !admin) || auditLogRoutes[route] || demoAdminReads[route] {
 			continue
 		}
 		checked++
@@ -151,6 +173,23 @@ func TestDemoMode_RefusesEveryWrite(t *testing.T) {
 		}
 	})
 
+	t.Run("the admin reads on the demo list need admin tools", func(t *testing.T) {
+		for route := range demoAdminReads {
+			if route == "GET /api/admin/integrity" {
+				continue // rate-limited; covered by TestDemoMode_AdminArea
+			}
+			method, path := splitRoute(t, route)
+			if rec := c.do(method, path, tokens[auth.RoleAdmin], nil); rec.Code == http.StatusForbidden {
+				t.Errorf("%s as admin = 403 %q, want it answered", route, errorCode(rec))
+			}
+			for _, role := range []string{auth.RoleViewer, auth.RoleAuditor, auth.RoleEditor} {
+				if rec := c.do(method, path, tokens[role], nil); rec.Code != http.StatusForbidden || errorCode(rec) == "demo_read_only" {
+					t.Errorf("%s as %s = %d %q, want 403 from the scope check", route, role, rec.Code, errorCode(rec))
+				}
+			}
+		}
+	})
+
 	t.Run("reads outside the admin area work", func(t *testing.T) {
 		for _, path := range []string{"/api/sops", "/api/tags", "/api/auth/me", "/api/activity/publishes"} {
 			if rec := c.do(http.MethodGet, path, tokens[auth.RoleViewer], nil); rec.Code != http.StatusOK {
@@ -184,7 +223,7 @@ func openDemoSession(t *testing.T, c *demoClient, role string) demoSession {
 func TestDemoMode_SessionEndpoint(t *testing.T) {
 	env, c, tokens := demoEnv(t)
 
-	for role, email := range map[string]string{"viewer": "researcher@demo.local", "auditor": "auditor@demo.local"} {
+	for role, email := range map[string]string{"viewer": "researcher@demo.local", "auditor": "auditor@demo.local", "admin": "admin@demo.local"} {
 		t.Run("opens a working session as "+role, func(t *testing.T) {
 			s := openDemoSession(t, c, role)
 			me := c.do(http.MethodGet, "/api/auth/me", s.AccessToken, nil)
@@ -198,7 +237,7 @@ func TestDemoMode_SessionEndpoint(t *testing.T) {
 	}
 
 	t.Run("refuses any other role", func(t *testing.T) {
-		for _, role := range []string{"admin", "editor", "approver", "", "Viewer"} {
+		for _, role := range []string{"editor", "approver", "", "Viewer", "Admin"} {
 			rec := c.do(http.MethodPost, "/api/demo/session", "", map[string]string{"role": role})
 			if rec.Code != http.StatusBadRequest {
 				t.Errorf("role %q = %d, want 400", role, rec.Code)
@@ -269,6 +308,82 @@ func TestDemoMode_SessionEndpoint(t *testing.T) {
 		}
 		rec := c.doFrom("198.18.0.8", http.MethodPost, "/api/demo/session", "", map[string]string{"role": "viewer"})
 		if rec.Code != http.StatusOK {
+			t.Fatalf("another address = %d, want 200", rec.Code)
+		}
+	})
+}
+
+// TestDemoMode_AdminArea: a visitor who switches to the demo admin can read
+// the admin area, cannot write in it, and cannot take the data home.
+func TestDemoMode_AdminArea(t *testing.T) {
+	_, c, _ := demoEnv(t)
+	s := openDemoSession(t, c, "admin")
+
+	t.Run("reads users and settings", func(t *testing.T) {
+		for _, path := range []string{"/api/admin/users", "/api/admin/settings/email", "/api/admin/notifications"} {
+			if rec := c.do(http.MethodGet, path, s.AccessToken, nil); rec.Code != http.StatusOK {
+				t.Errorf("GET %s as the demo admin = %d: %s", path, rec.Code, rec.Body.String())
+			}
+		}
+	})
+
+	t.Run("cannot write", func(t *testing.T) {
+		writes := []struct{ method, path string }{
+			{http.MethodPost, "/api/admin/users/register"},
+			{http.MethodPatch, "/api/admin/settings/security"},
+			{http.MethodPut, "/api/admin/notifications"},
+			{http.MethodDelete, "/api/admin/sessions"},
+		}
+		for _, w := range writes {
+			rec := c.do(w.method, w.path, s.AccessToken, map[string]string{})
+			if rec.Code != http.StatusForbidden || errorCode(rec) != "demo_read_only" {
+				t.Errorf("%s %s as the demo admin = %d %q, want 403 demo_read_only", w.method, w.path, rec.Code, errorCode(rec))
+			}
+		}
+	})
+
+	t.Run("renders a notification preview but cannot send it", func(t *testing.T) {
+		body := map[string]string{"event": "integrity_check_failed"}
+		if rec := c.do(http.MethodPost, "/api/admin/notifications/preview", s.AccessToken, body); rec.Code != http.StatusOK {
+			t.Errorf("preview as the demo admin = %d: %s", rec.Code, rec.Body.String())
+		}
+		rec := c.do(http.MethodPost, "/api/admin/notifications/preview/send", s.AccessToken, body)
+		if rec.Code != http.StatusForbidden || errorCode(rec) != "demo_read_only" {
+			t.Errorf("send preview as the demo admin = %d %q, want 403 demo_read_only", rec.Code, errorCode(rec))
+		}
+	})
+
+	t.Run("refuses an oversized body on an allowed write", func(t *testing.T) {
+		huge := map[string]string{"event": "integrity_check_failed", "version_id": strings.Repeat("x", 1<<20)}
+		if rec := c.do(http.MethodPost, "/api/admin/notifications/preview", s.AccessToken, huge); rec.Code == http.StatusOK {
+			t.Fatal("a 1 MiB preview body was accepted")
+		}
+	})
+
+	t.Run("cannot download the backup or the evidence bundle", func(t *testing.T) {
+		for _, path := range []string{"/api/admin/backups/export", "/api/admin/audit-anchoring/bundle"} {
+			rec := c.do(http.MethodGet, path, s.AccessToken, nil)
+			if rec.Code != http.StatusForbidden || errorCode(rec) != "demo_read_only" {
+				t.Errorf("GET %s as the demo admin = %d %q, want 403 demo_read_only", path, rec.Code, errorCode(rec))
+			}
+		}
+	})
+
+	t.Run("runs the integrity check, rate-limited per address", func(t *testing.T) {
+		if rec := c.doFrom("198.18.1.1", http.MethodGet, "/api/admin/integrity", s.AccessToken, nil); rec.Code != http.StatusOK {
+			t.Fatalf("integrity check as the demo admin = %d: %s", rec.Code, rec.Body.String())
+		}
+		limited := false
+		for i := 0; i < 5; i++ {
+			if rec := c.doFrom("198.18.1.1", http.MethodGet, "/api/admin/integrity", s.AccessToken, nil); rec.Code == http.StatusTooManyRequests {
+				limited = true
+				break
+			}
+		}
+		if !limited {
+			t.Fatal("six integrity checks from one address were never rate-limited")
+		}
+		if rec := c.doFrom("198.18.1.2", http.MethodGet, "/api/admin/integrity", s.AccessToken, nil); rec.Code != http.StatusOK {
 			t.Fatalf("another address = %d, want 200", rec.Code)
 		}
 	})

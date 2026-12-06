@@ -48,11 +48,6 @@ func (s *Service) Matrix() (Matrix, error) {
 		}
 		out.Channels[ch] = ChannelAvailability{Available: ok, Reason: why}
 	}
-	if s.silent {
-		for ch := range out.Channels {
-			out.Channels[ch] = ChannelAvailability{Reason: ReasonDemoMode}
-		}
-	}
 	var people []Recipient
 	if s.dir != nil {
 		if people, err = s.dir.Recipients(); err != nil {

@@ -89,6 +89,50 @@ func (s *Service) enqueue(p Plan) error {
 	return tx.Commit()
 }
 
+// RecordHistory writes p's deliveries as finished rows dated at, without
+// sending anything. status is StatusSent (delivered at at) or StatusDead
+// (failed every retry, the last time at at, with lastError). The public demo's
+// seeder uses it so the delivery log and each channel's status have a history
+// to show; nothing else should, because the rows claim deliveries that never
+// happened.
+func (s *Service) RecordHistory(p Plan, status string, at time.Time, lastError string) error {
+	attempts, delivered := 1, at.UTC().Format(time.RFC3339Nano)
+	switch status {
+	case StatusSent:
+		lastError = ""
+	case StatusDead:
+		attempts, delivered = len(retryDelays)+1, ""
+	default:
+		return fmt.Errorf("history status must be %s or %s, not %q", StatusSent, StatusDead, status)
+	}
+	if p.Event.OccurredAt.IsZero() {
+		p.Event.OccurredAt = at.UTC()
+	}
+	payload, err := json.Marshal(p.Event)
+	if err != nil {
+		return err
+	}
+	tx, err := s.store.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	eventID, when := newID(), at.UTC().Format(time.RFC3339Nano)
+	for _, d := range p.Deliveries {
+		if _, err := tx.Exec(`
+			INSERT INTO notification_outbox (
+				id, event_id, event_type, channel, recipient_kind, recipient, locale, payload,
+				status, attempts, next_attempt_at, last_error, last_attempt_at, sop_id, version_id,
+				created_at, delivered_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`, newID(), eventID, p.Event.Type, d.Channel, d.RecipientKind, d.Recipient, d.Locale, string(payload),
+			status, attempts, when, lastError, when, p.Event.SOPID, p.Event.VersionID, when, delivered); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 // DeliverDue sends every delivery that is due, records the outcome, and
 // prunes old rows. It returns how many were delivered. Only a database
 // failure makes it return an error; a failed send is the delivery's

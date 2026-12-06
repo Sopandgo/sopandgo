@@ -4,7 +4,7 @@ Use this guide if you want to try SOPandGO before deploying it for a lab.
 
 ## Look first: the online demo
 
-[demo.sopandgo.com](https://demo.sopandgo.com) is a read-only demo with sample SOPs. There is nothing to install and no password. You browse as a researcher, and a banner switches to an auditor, who reads the audit log. Writing, signing, and the admin area are switched off there. To try those, run SOPandGO on your own machine with the steps below.
+[demo.sopandgo.com](https://demo.sopandgo.com) is a read-only demo with sample SOPs. There is nothing to install and no password. You browse as a researcher, and a banner switches to an auditor, who reads the audit log, or to an admin, who looks around users, integrity and settings. Nothing can be saved there: writing, signing, and saving settings are switched off. To try those, run SOPandGO on your own machine with the steps below.
 
 ## Prerequisites
 
@@ -64,6 +64,8 @@ Six short sample SOPs, each tagged *Demo* plus topic tags (*Molecular Biology*, 
 | Lab Waste Segregation | v1 published | Signed |
 | Autoclave Operation | v1 published, v2 waiting for approval (RC) | Signed v1 |
 | Bacterial Glycerol Stock Preparation | v1 draft | Nothing to sign yet |
+
+Every SOP has at least one figure and a few tables, such as a flowchart, a loading plan, or an example log, so the reader, the editor, and the version comparison all have images and tables to show. Where an SOP has two versions, the new figures and tables arrive in v2, so comparing v1 with v2 shows them as a change.
 
 ## Ten-minute tour
 

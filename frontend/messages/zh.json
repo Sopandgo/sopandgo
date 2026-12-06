@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "撰写了此版本",
   "notifications_reason_backup_restored": "因备份恢复而取消",
   "notifications_reason_channel_off": "渠道已关闭",
-  "notifications_reason_demo_mode": "演示：不发送任何内容",
   "notifications_reason_inactive": "账户已停用",
   "notifications_reason_mail_off": "邮件未设置",
   "notifications_reason_no_author": "作者未知",

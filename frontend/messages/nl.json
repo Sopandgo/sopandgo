@@ -1248,7 +1248,6 @@
   "notifications_reason_author": "Schreef deze versie",
   "notifications_reason_backup_restored": "Geannuleerd door een back-upherstel",
   "notifications_reason_channel_off": "Kanaal uitgezet",
-  "notifications_reason_demo_mode": "Demo: er wordt niets verzonden",
   "notifications_reason_inactive": "Account gedeactiveerd",
   "notifications_reason_mail_off": "E-mail niet ingesteld",
   "notifications_reason_no_author": "Auteur onbekend",

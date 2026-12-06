@@ -5,7 +5,8 @@
 
     /*
      * Shown on every page of a read-only public demo: what it is, where to
-     * install SOPandGO, and a switch between the researcher and auditor views.
+     * install SOPandGO, and a switch between the researcher, auditor and
+     * admin views.
      * The switch posts to /demo?/switch, which replaces the session.
      * The data-umami-event attributes count clicks when the demo loads Umami
      * (see $lib/analytics); without it they do nothing.
@@ -14,7 +15,8 @@
 
     const roles: { value: DemoRole; label: () => string }[] = [
         { value: 'viewer', label: m.demo_role_researcher },
-        { value: 'auditor', label: m.demo_role_auditor }
+        { value: 'auditor', label: m.demo_role_auditor },
+        { value: 'admin', label: m.role_admin }
     ];
 </script>
 

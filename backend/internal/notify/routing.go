@@ -69,12 +69,6 @@ func (s *Service) Plan(ev Event) (Plan, error) {
 	if !ok || ev.Type == EventTest {
 		return p, fmt.Errorf("%w: %q", ErrInvalidEvent, ev.Type)
 	}
-	if s.silent {
-		for _, ch := range AllChannels {
-			p.Skips = append(p.Skips, Skip{Channel: ch, Reason: ReasonDemoMode})
-		}
-		return p, nil
-	}
 	routes, err := s.store.Routes()
 	if err != nil {
 		return p, err

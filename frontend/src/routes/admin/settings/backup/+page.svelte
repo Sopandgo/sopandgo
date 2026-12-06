@@ -6,6 +6,7 @@
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
     import CollapsibleCard from '#lib/components/CollapsibleCard.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+    import DemoLocked from '#lib/components/DemoLocked.svelte';
     import { ArchiveIcon, CalendarClock, History } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { getLocale } from '#lib/paraglide/runtime.js';
@@ -187,10 +188,17 @@
             <div
                 class="flex flex-col border-t border-base-300 pt-4 sm:flex-row sm:justify-end"
             >
-                <a
-                    href={resolve('admin/settings/backup/export')}
-                    class="btn btn-primary w-full sm:w-auto"
-                >{m.backup_export()}</a>
+                {#if data.demo}
+                    <!-- A link cannot be disabled, and the export is the whole database. -->
+                    <DemoLocked>
+                        <button type="button" class="btn btn-primary w-full sm:w-auto">{m.backup_export()}</button>
+                    </DemoLocked>
+                {:else}
+                    <a
+                        href={resolve('admin/settings/backup/export')}
+                        class="btn btn-primary w-full sm:w-auto"
+                    >{m.backup_export()}</a>
+                {/if}
             </div>
         </div>
     </Card>
@@ -223,6 +231,7 @@
                         };
                     }}
                 >
+                    <DemoLocked locked={data.demo}>
                     <label class="flex cursor-pointer items-center gap-2 text-sm">
                         <!-- The word repeats the toggle's state for sighted users; the checkbox conveys it to assistive tech. -->
                         <span class="text-base-content/70" aria-hidden="true">
@@ -237,6 +246,7 @@
                             onchange={(e) => e.currentTarget.form?.requestSubmit()}
                         />
                     </label>
+                    </DemoLocked>
                 </form>
             {:else}
                 <span class="badge badge-outline">{m.common_not_configured()}</span>
@@ -461,6 +471,7 @@
             >
                 <p class="text-xs text-base-content/70">{m.backup_s3_test_hint()}</p>
                 <!-- Save comes first in the DOM so Enter in a field saves rather than tests. -->
+                <DemoLocked locked={data.demo}>
                 <div class="flex flex-col gap-2 sm:flex-row-reverse">
                     <button type="submit" class="btn w-full sm:w-auto" disabled={pending !== null}>
                         {@render buttonLabel(pending === 's3save', m.backup_s3_save(), m.common_saving())}
@@ -486,6 +497,7 @@
                         </button>
                     {/if}
                 </div>
+                </DemoLocked>
             </div>
         </form>
     </CollapsibleCard>
@@ -529,9 +541,11 @@
                 />
             </label>
             <div class="flex flex-col border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
-                <button type="submit" class="btn w-full sm:w-auto" disabled={uploadsLocked || pending !== null}>
-                    {@render buttonLabel(pending === 'validate', m.backup_validate_button(), m.backup_validating())}
-                </button>
+                <DemoLocked locked={data.demo}>
+                    <button type="submit" class="btn w-full sm:w-auto" disabled={uploadsLocked || pending !== null}>
+                        {@render buttonLabel(pending === 'validate', m.backup_validate_button(), m.backup_validating())}
+                    </button>
+                </DemoLocked>
             </div>
         </form>
     </CollapsibleCard>
@@ -581,16 +595,18 @@
             </label>
             <div class="flex flex-col border-t border-base-300 pt-4 sm:flex-row sm:justify-end">
                 <!-- Opens the confirmation; only the dialog's button is the destructive one. -->
-                <button
-                    type="button"
-                    class="btn text-error w-full sm:w-auto"
-                    disabled={uploadsLocked || pending !== null}
-                    onclick={(e) => {
-                        if (e.currentTarget.form?.reportValidity()) applyDialogOpen = true;
-                    }}
-                >
-                    {m.backup_apply_open()}
-                </button>
+                <DemoLocked locked={data.demo}>
+                    <button
+                        type="button"
+                        class="btn text-error w-full sm:w-auto"
+                        disabled={uploadsLocked || pending !== null}
+                        onclick={(e) => {
+                            if (e.currentTarget.form?.reportValidity()) applyDialogOpen = true;
+                        }}
+                    >
+                        {m.backup_apply_open()}
+                    </button>
+                </DemoLocked>
             </div>
 
             <ConfirmDialog title={m.backup_apply_dialog_title()} bind:open={applyDialogOpen} busy={pending === 'apply'}>

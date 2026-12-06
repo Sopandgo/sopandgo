@@ -18,6 +18,6 @@ A Sentry DSN only allows sending events to one project. Sentry documents it as s
 
 ## Consequences
 
-- The public demo has no error reporting: its admin area is closed and its database is wiped at every start.
+- The public demo has no error reporting: its admin area is read-only and its database is wiped at every start.
 - Anyone who can reach an instance with reporting on can send events to its project. The cost is noise in that project, which the project's own rate limits bound.
 - Turning reporting on needs no restart, and does not need `SECRET_ENCRYPTION_KEY`.
