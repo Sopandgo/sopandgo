@@ -48,4 +48,4 @@ The seeder rejects unknown fields and invalid values. `go test ./cmd/seed-demo-d
 
 ## Content
 
-Keep demo SOPs short, mark the title with "(Demo)", and include the disclaimer line used in the existing files. Use original text. The diagrams (PNG files in the `assets/` folders, apart from the two photos credited in `ATTRIBUTIONS.md`) were drawn for the demo and fall under the repository's license; keep their captions in the image and refer to them as Figure N in the text. Number captioned tables as `*Table N: ...*` below the table. Third-party images need an `ATTRIBUTIONS.md` in the SOP's `assets/` folder and a mention in the README's Third-Party Assets section.
+Keep demo SOPs short, mark the title with "(Demo)", and include the disclaimer line used in the existing files. Use original text and original images: every figure in `sops/*/assets/` was drawn for the demo and falls under the repository's license, so the demo data needs no third-party credits. Do not add third-party images. Keep a figure's caption inside the image and refer to it as Figure N in the text. Number captioned tables as `*Table N: ...*` below the table.

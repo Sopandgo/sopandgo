@@ -133,7 +133,10 @@ func New(
 
 func (s *Server) registerRoutes() {
 	loginLimiter := NewIPRateLimiter(rate.Every(12*time.Second), 3)
-	generalLimiter := NewIPRateLimiter(20, 10)
+	// One page view is a burst: the SvelteKit server makes its loads, and every
+	// image on the page costs two calls (the session check, then the file). A
+	// burst of ten refused the last images of an SOP with a few figures.
+	generalLimiter := NewIPRateLimiter(20, 60)
 
 	// health
 	s.handle("GET /api/health", generalLimiter.Middleware(s.handleHealth))

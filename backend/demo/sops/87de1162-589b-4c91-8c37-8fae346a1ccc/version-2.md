@@ -76,10 +76,10 @@ This procedure is applicable to the analysis of PCR products, enzyme digestion f
 3. **Sample Preparation:** In a sterile microcentrifuge tube, mix the DNA sample with 6X Loading Dye. For example, mix 5 µL of sample with 1 µL of dye.
 4. **Load Samples:** Using a fresh pipette tip for each sample, carefully load the prepared sample into the wells. Ensure the negative electrode (black) is at the same end as the wells.
 * *Note: Load a molecular weight marker into one or two lanes for size estimation.*
-* **Reference:** Figure 1 demonstrates the correct technique for applying a PCR reaction product to an agarose gel well.
+* **Reference:** Figure 1 shows the correct technique for loading a sample into a well.
 * **Lane plan:** Write the lane order in your notebook before you load. Figure 2 shows the plan we use for ten wells, with a ladder at both edges and both controls.
 
-![PCR reaction product being applied to an agarose gel. “Electrophoresis” by Karolina Fok / Wikimedia Commons / CC BY 4.0](assets/agarose-gel-application.jpg)
+![Side view of a sample being loaded: the pipette tip sits just inside a well under the buffer, and the sample, heavy with loading dye, sinks into the well. The wells are at the black electrode.](assets/gel-well-loading.png)
 
 ![Loading plan for a 10-well gel: ladder in lanes 1 and 10, samples S1 to S6, then a no-template control and a positive control. S5 and the no-template control show no band, S3 shows an extra band.](assets/gel-loading-plan.png)
 
@@ -92,9 +92,9 @@ This procedure is applicable to the analysis of PCR products, enzyme digestion f
 2. **Staining (Optional post-staining):** If EtBr was not added to the gel during casting, carefully transfer the gel to a container containing 1X buffer with EtBr (0.5 µg/mL) for 15–30 minutes. Rinse briefly in distilled water or running buffer afterwards.
 3. **Visualization:** Carefully transfer the stained gel to a UV transilluminator or a gel documentation system. **CAUTION:** Always wear a UV-protective face shield or goggles.
 4. **Documentation:** Turn on the UV light to visualize the DNA bands. Capture an image of the gel for your records.
-* **Reference:** Figure 3 shows the final appearance of an agarose gel stained with ethidium bromide and visualized under UV light, highlighting separated DNA fragments.
+* **Reference:** Figure 3 shows the gel from Figure 2 after staining with ethidium bromide, under UV light. Size the bands against the ladder.
 
-![Agarose gel stained with ethidium bromide, visualized under UV light.(c) Sgroey / Wikimedia Commons / CC BY 4.0](assets/gel-with-ethidium-bromide-stain.jpg)
+![The gel from Figure 2 under UV light: ladder bands from 10 kb to 0.5 kb in both outer lanes, the expected product just below 2 kb in S1 to S4, S6 and the positive control, an extra band in S3, and no band in S5 or the no-template control.](assets/gel-uv-result.png)
 
 ## 7. Waste Disposal
 
