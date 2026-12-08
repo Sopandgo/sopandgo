@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "Usunąć {name}?",
   "group_remove_last_signer_body": "{name} to ostatnia osoba w tej grupie, która może podpisywać. Bez niej nikt nie będzie musiał podpisać używanych SOP tej grupy ({count}), dopóki nie dołączy ktoś, kto może podpisywać.",
   "group_remove_last_signer_confirm": "Usuń mimo to",
+  "users_groups_last_signer_body": "{name} to ostatnia osoba, która może podpisywać w grupach {groups}. Bez niej nikt nie będzie musiał podpisać używanych SOP tych grup, dopóki nie dołączy ktoś, kto może podpisywać.",
   "group_add_member_none": "Nikt nie pasuje. Osoby, które już są w grupie, nie są wyświetlane.",
   "combobox_more": "Wyświetlono {shown} z {total}. Pisz dalej, aby zawęzić wyniki.",
   "group_remove_member": "Usuń: {name}",

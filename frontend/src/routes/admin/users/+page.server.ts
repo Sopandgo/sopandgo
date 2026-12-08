@@ -24,11 +24,18 @@ export const load: PageServerLoad = async ({ locals }) => {
             console.error('Failed to load groups:', err);
             return [];
         });
-        return { users, smtp, optOuts, groups };
+        // Who can sign in each group, so leaving one can warn first; without it, no warning
+        const signers = groups.length
+            ? await locals.api.groups.signers().catch((err) => {
+                  console.error('Failed to load group signers:', err);
+                  return null;
+              })
+            : null;
+        return { users, smtp, optOuts, groups, signers };
     } catch (err) {
         console.error('Failed to load users:', err);
         // Return empty array to prevent page crash while allowing UI to show state
-        return { users: [], smtp: null, optOuts: {}, groups: [] };
+        return { users: [], smtp: null, optOuts: {}, groups: [], signers: null };
     }
 };
 

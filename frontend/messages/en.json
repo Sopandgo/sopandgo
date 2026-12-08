@@ -1359,6 +1359,7 @@
   "group_remove_last_signer_title": "Remove {name}?",
   "group_remove_last_signer_body": "{name} is the last person in this group who can sign. Without them, no one owes a signature on the SOPs in use that have this group ({count}) until someone who can sign joins.",
   "group_remove_last_signer_confirm": "Remove anyway",
+  "users_groups_last_signer_body": "{name} is the last person who can sign in {groups}. Without them, no one owes a signature on those groups' SOPs in use until someone who can sign joins.",
   "group_add_member_none": "No one matches. People already in the group are not listed.",
   "combobox_more": "Showing {shown} of {total}. Keep typing to narrow it down.",
   "group_remove_member": "Remove {name}",

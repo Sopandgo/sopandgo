@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "Remover {name}?",
   "group_remove_last_signer_body": "{name} é a última pessoa deste grupo que pode assinar. Sem ela, ninguém terá de assinar os SOP em uso deste grupo ({count}) até entrar alguém que possa assinar.",
   "group_remove_last_signer_confirm": "Remover mesmo assim",
+  "users_groups_last_signer_body": "{name} é a última pessoa que pode assinar em {groups}. Sem ela, ninguém terá de assinar os SOP em uso desses grupos até entrar alguém que possa assinar.",
   "group_add_member_none": "Ninguém corresponde. Quem já está no grupo não aparece na lista.",
   "combobox_more": "A mostrar {shown} de {total}. Continue a escrever para refinar.",
   "group_remove_member": "Remover {name}",

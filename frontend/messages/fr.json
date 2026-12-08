@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "Retirer {name} ?",
   "group_remove_last_signer_body": "{name} est la dernière personne de ce groupe qui peut signer. Sans elle, personne ne devra signer les SOP en service de ce groupe ({count}) tant qu'une personne qui peut signer ne l'a pas rejoint.",
   "group_remove_last_signer_confirm": "Retirer quand même",
+  "users_groups_last_signer_body": "{name} est la dernière personne qui peut signer dans {groups}. Sans elle, personne ne devra signer les SOP en service de ces groupes tant qu'une personne qui peut signer ne les a pas rejoints.",
   "group_add_member_none": "Personne ne correspond. Les membres du groupe ne sont pas listés.",
   "combobox_more": "{shown} sur {total} affichés. Continuez à taper pour affiner.",
   "group_remove_member": "Retirer {name}",

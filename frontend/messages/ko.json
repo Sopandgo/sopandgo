@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "{name}을(를) 제거할까요?",
   "group_remove_last_signer_body": "{name}은(는) 이 그룹에서 서명할 수 있는 마지막 사람입니다. 제거하면 서명할 수 있는 사람이 합류할 때까지 이 그룹의 사용 중인 SOP({count})에 서명해야 하는 사람이 없습니다.",
   "group_remove_last_signer_confirm": "그래도 제거",
+  "users_groups_last_signer_body": "{name}은(는) {groups}에서 서명할 수 있는 마지막 사람입니다. 제거하면 서명할 수 있는 사람이 합류할 때까지 이 그룹들의 사용 중인 SOP에 서명해야 하는 사람이 없습니다.",
   "group_add_member_none": "일치하는 사람이 없습니다. 이미 그룹에 있는 사람은 표시되지 않습니다.",
   "combobox_more": "{total}개 중 {shown}개를 표시합니다. 계속 입력해 범위를 좁히세요.",
   "group_remove_member": "{name} 제거",

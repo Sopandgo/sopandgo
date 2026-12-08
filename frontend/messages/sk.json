@@ -1359,6 +1359,7 @@
   "group_remove_last_signer_title": "Odobrať {name}?",
   "group_remove_last_signer_body": "{name} je posledný človek v tejto skupine, ktorý môže podpisovať. Bez neho nebude nikto musieť podpísať používané SOP tejto skupiny ({count}), kým sa nepridá niekto, kto podpisovať môže.",
   "group_remove_last_signer_confirm": "Aj tak odobrať",
+  "users_groups_last_signer_body": "{name} je posledný človek, ktorý môže podpisovať v skupinách {groups}. Bez neho nebude nikto musieť podpísať používané SOP týchto skupín, kým sa nepridá niekto, kto podpisovať môže.",
   "group_add_member_none": "Nikto nezodpovedá. Ľudia, ktorí už sú v skupine, sa nezobrazujú.",
   "combobox_more": "Zobrazené {shown} z {total}. Píšte ďalej a výber sa zúži.",
   "group_remove_member": "Odobrať {name}",

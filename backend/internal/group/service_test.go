@@ -146,6 +146,11 @@ func TestDelete_ArchivedSOPsLoseTheGroupAndTheAuditEventNamesThem(t *testing.T) 
 		t.Fatalf("archive: %v", err)
 	}
 
+	// The SOP still has the group, but no one signs an archived SOP.
+	if g, err := env.Groups.Get(bench.ID); err != nil || g.SOPCount != 1 || g.SOPsInUse != 0 {
+		t.Fatalf("archived: group = %+v, %v; want sop_count 1, sops_in_use 0", g, err)
+	}
+
 	if err := env.Groups.Delete(bench.ID, &admin); err != nil {
 		t.Fatalf("delete: %v", err)
 	}

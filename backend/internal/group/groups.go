@@ -10,10 +10,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"golang.org/x/text/cases"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
+	"golang.org/x/text/cases"
 )
 
 // MaxNameLength and MaxDescriptionLength are in characters.
@@ -31,6 +31,9 @@ type Group struct {
 	UpdatedAt   string `json:"updated_at"`
 	MemberCount int    `json:"member_count"`
 	SOPCount    int    `json:"sop_count"`
+	// SOPsInUse counts the group's SOPs that are not archived: the ones whose
+	// signatures it decides today.
+	SOPsInUse int `json:"sops_in_use"`
 }
 
 // Ref names a group.
@@ -439,14 +442,16 @@ func (s *Service) SOPsOfGroup(groupID string) ([]SOPRef, error) {
 const groupSelect = `
 	SELECT g.id, g.name, g.description, g.created_at, g.updated_at,
 		(SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id),
-		(SELECT COUNT(*) FROM sop_groups sg WHERE sg.group_id = g.id)
+		(SELECT COUNT(*) FROM sop_groups sg WHERE sg.group_id = g.id),
+		(SELECT COUNT(*) FROM sop_groups sg JOIN sops s ON s.id = sg.sop_id
+			WHERE sg.group_id = g.id AND s.archived_at IS NULL)
 	FROM groups g`
 
 type scanner interface{ Scan(dest ...any) error }
 
 func scanGroup(row scanner) (Group, error) {
 	var g Group
-	err := row.Scan(&g.ID, &g.Name, &g.Description, &g.CreatedAt, &g.UpdatedAt, &g.MemberCount, &g.SOPCount)
+	err := row.Scan(&g.ID, &g.Name, &g.Description, &g.CreatedAt, &g.UpdatedAt, &g.MemberCount, &g.SOPCount, &g.SOPsInUse)
 	return g, err
 }
 

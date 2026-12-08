@@ -327,7 +327,10 @@ export interface Group extends GroupRef {
     created_at: string;
     updated_at: string;
     member_count: number;
+    /** SOPs with this group, archived ones included. */
     sop_count: number;
+    /** SOPs with this group that are not archived: the ones it decides signatures for. */
+    sops_in_use: number;
 }
 
 /** One person in a group. `can_sign` is false for auditors and deactivated accounts. */

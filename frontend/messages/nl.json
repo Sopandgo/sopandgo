@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "{name} verwijderen?",
   "group_remove_last_signer_body": "{name} is de laatste in deze groep die kan ondertekenen. Zonder hen hoeft niemand de gebruikte SOP's van deze groep ({count}) te ondertekenen, tot er iemand bijkomt die kan ondertekenen.",
   "group_remove_last_signer_confirm": "Toch verwijderen",
+  "users_groups_last_signer_body": "{name} is de laatste in {groups} die kan ondertekenen. Zonder hen hoeft niemand de gebruikte SOP's van deze groepen te ondertekenen, tot er iemand bijkomt die kan ondertekenen.",
   "group_add_member_none": "Niemand gevonden. Wie al in de groep zit, staat niet in de lijst.",
   "combobox_more": "{shown} van {total} getoond. Typ verder om te verfijnen.",
   "group_remove_member": "{name} verwijderen",

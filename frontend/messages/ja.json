@@ -1356,6 +1356,7 @@
   "group_remove_last_signer_title": "{name} を削除しますか?",
   "group_remove_last_signer_body": "{name} はこのグループで署名できる最後の人です。削除すると、署名できる人が加わるまで、このグループの使用中の SOP ({count}) に署名が必要な人はいなくなります。",
   "group_remove_last_signer_confirm": "削除する",
+  "users_groups_last_signer_body": "{name} は {groups} で署名できる最後の人です。削除すると、署名できる人が加わるまで、これらのグループの使用中の SOP に署名が必要な人はいなくなります。",
   "group_add_member_none": "一致する人はいません。すでにグループにいる人は表示されません。",
   "combobox_more": "{total} 件中 {shown} 件を表示しています。続けて入力して絞り込んでください。",
   "group_remove_member": "{name} を削除",

@@ -7,7 +7,7 @@
     import ToggleUserStatus from './ToggleUserStatus.svelte';
     import ResetUserTwoFactor from './ResetUserTwoFactor.svelte';
     import SelectUserRole from './SelectUserRole.svelte';
-    import type { AdminUser, Group } from '#lib/sdk/types.js';
+    import type { AdminUser, Group, GroupSigners } from '#lib/sdk/types.js';
     import EditUserGroups from './EditUserGroups.svelte';
     import Card from './Card.svelte';
     import { MailIcon, CheckIcon } from '@lucide/svelte';
@@ -19,6 +19,8 @@
         items?: AdminUser[] | null;
         /** Every group, for the per-user group editor. */
         groups?: Group[];
+        /** Who can sign in each group; lets the groups editor warn before leaving one with no one. */
+        signers?: GroupSigners | null;
         currentUserId?: string | null;
         mailMode?: 'smtp' | 'manual_links';
         form?: any;
@@ -26,7 +28,7 @@
         optOuts?: Record<string, string[]>;
     }
 
-    let { items = [], groups = [], currentUserId = null, mailMode = 'smtp', form = null, optOuts = {} }: Props = $props();
+    let { items = [], groups = [], signers = null, currentUserId = null, mailMode = 'smtp', form = null, optOuts = {} }: Props = $props();
 
     let users = $derived(items ?? []);
 
@@ -168,7 +170,7 @@
                             </button>
                         </form>
 
-                        <EditUserGroups {user} {groups} />
+                        <EditUserGroups {user} {groups} {signers} />
 
                         {#if user.two_factor_enabled && user.role !== 'admin' && user.id !== currentUserId}
                             <ResetUserTwoFactor {user} />
