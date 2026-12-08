@@ -27,7 +27,7 @@ export const sops = (client: Client) => ({
         q?: string;
         favorites_only?: boolean;
         favorites_first?: boolean;
-        /** Only the published SOPs in use that the caller owes a signature on (their groups decide). */
+        /** Only what the caller still has to sign: SOPs in use they owe (their groups decide) whose published version they have not signed. */
         required_for_me?: boolean;
         /** Default: SOPs in use. `only`: archived SOPs. `all`: both. */
         archived?: 'only' | 'all';

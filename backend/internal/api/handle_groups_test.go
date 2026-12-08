@@ -367,15 +367,49 @@ func (g *groupLab) listTitles(c *adminClient, query string) []string {
 	return titles
 }
 
-func TestGroupsAPI_RequiredForMeListsThePublishedSOPsTheUserOwes(t *testing.T) {
+func (g *groupLab) listIDs(c *adminClient, query string) []string {
+	g.t.Helper()
+	rec := c.do(http.MethodGet, "/api/sops"+query, nil)
+	if rec.Code != http.StatusOK {
+		g.t.Fatalf("list SOPs%s: %d %s", query, rec.Code, rec.Body.String())
+	}
+	body := decode[struct {
+		SOPs []struct {
+			ID string `json:"id"`
+		} `json:"sops"`
+	}](g.t, rec)
+	ids := []string{}
+	for _, s := range body.SOPs {
+		ids = append(ids, s.ID)
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+// pendingIDs is what the dashboard counts: required rows whose current
+// published version the user has not signed.
+func (g *groupLab) pendingIDs(c *adminClient) []string {
+	g.t.Helper()
+	ids := []string{}
+	for id, row := range g.myStatus(c) {
+		if row.Required && !row.HasSignedLatest {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+func TestGroupsAPI_RequiredForMeListsWhatTheUserStillHasToSign(t *testing.T) {
 	g := newGroupLab(t)
+	member := client(t, g.env, "lab-member", "member@lab.local", auth.RoleViewer, 200)
 	spill, v := g.draft("Chemical Spill Response")
 	g.promote(spill, v)
 	g.approve(spill, v)
 	g.draft("Glycerol Stock Preparation") // never published: no one owes it yet
 
 	owners := g.createGroup("Equipment owners")
-	g.addMember(owners.ID, "lab-approver")
+	g.addMember(owners.ID, "lab-member")
 	g.addMember(owners.ID, "lab-auditor")
 	if code := g.setSOPGroups(g.admin, g.sopID, owners.ID); code != http.StatusOK {
 		t.Fatalf("set SOP groups: %d", code)
@@ -385,11 +419,29 @@ func TestGroupsAPI_RequiredForMeListsThePublishedSOPsTheUserOwes(t *testing.T) {
 	if got, want := g.listTitles(g.reader, required), []string{"Chemical Spill Response"}; !slices.Equal(got, want) {
 		t.Errorf("reader outside the group: %v, want %v", got, want)
 	}
-	if got, want := g.listTitles(g.approver, required), []string{"Autoclave Operation", "Chemical Spill Response"}; !slices.Equal(got, want) {
+	if got, want := g.listTitles(member, required), []string{"Autoclave Operation", "Chemical Spill Response"}; !slices.Equal(got, want) {
 		t.Errorf("group member: %v, want %v", got, want)
 	}
 	if got := g.listTitles(g.auditor, required); len(got) != 0 {
 		t.Errorf("auditor, though a member, owes nothing: %v", got)
+	}
+
+	// Signing the current version takes an SOP off the list, as it does off the dashboard.
+	if rec := g.reader.do(http.MethodPost, fmt.Sprintf("/api/sops/%s/versions/%s/add-reader", spill, v), nil); rec.Code != http.StatusOK && rec.Code != http.StatusCreated {
+		t.Fatalf("reader signs: %d %s", rec.Code, rec.Body.String())
+	}
+	if got := g.listTitles(g.reader, required); len(got) != 0 {
+		t.Errorf("reader who signed everything: %v, want nothing left", got)
+	}
+
+	// For everyone, the filter is exactly what the dashboard counts as pending.
+	for name, c := range map[string]*adminClient{
+		"reader": g.reader, "member": member, "auditor": g.auditor,
+		"approver": g.approver, "editor": g.editor, "admin": g.admin,
+	} {
+		if got, want := g.listIDs(c, required), g.pendingIDs(c); !slices.Equal(got, want) {
+			t.Errorf("%s: required for me = %v, dashboard pending = %v", name, got, want)
+		}
 	}
 
 	// The filter narrows the list; without it everyone still sees every SOP.
