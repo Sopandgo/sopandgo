@@ -2,6 +2,7 @@
     import Alert from '#lib/components/Alert.svelte';
     import Avatar from '#lib/components/Avatar.svelte';
     import Card from '#lib/components/Card.svelte';
+    import Combobox, { type ComboboxOption } from '#lib/components/Combobox.svelte';
     import CardPageHeading from '#lib/components/CardPageHeading.svelte';
     import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
     import DemoLocked from '#lib/components/DemoLocked.svelte';
@@ -11,6 +12,7 @@
     import { FileTextIcon, PlusIcon, Trash2Icon, UsersRoundIcon, XIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
     import { getLocale } from '#lib/paraglide/runtime.js';
+    import type { UserRole } from '#lib/sdk/types.js';
 
     let { data, form } = $props();
 
@@ -18,13 +20,31 @@
     let group = $derived(data.group);
     let members = $derived(data.members ?? []);
     let sops = $derived(data.sops ?? []);
-    // Anyone not in the group yet, by name; auditors and deactivated accounts
-    // may join (roles change) and are marked once they are members.
-    let candidates = $derived(
+    const roleLabels: Record<UserRole, () => string> = {
+        admin: m.role_admin,
+        approver: m.role_approver,
+        editor: m.role_editor,
+        viewer: m.role_viewer,
+        auditor: m.role_auditor
+    };
+
+    // Active accounts not in the group yet, by name. The email and role tell two
+    // people with the same name apart; auditors may join (roles change) but owe nothing.
+    let candidates = $derived<ComboboxOption[]>(
         (data.users ?? [])
-            .filter((u) => !members.some((mb) => mb.user_id === u.id))
+            .filter((u) => u.is_active && !members.some((mb) => mb.user_id === u.id))
             .sort((a, b) => a.display_name.localeCompare(b.display_name, getLocale()))
+            .map((u) => ({
+                value: u.id,
+                label: u.display_name,
+                description: `${u.email} · ${roleLabels[u.role]?.() ?? u.role}`,
+                hint: u.role === 'auditor' ? m.group_cannot_sign() : undefined
+            }))
     );
+
+    let picked = $state('');
+    let picker = $state<ReturnType<typeof Combobox>>();
+    let adding = $state(false);
 
     let userById = $derived(new Map((data.users ?? []).map((u) => [u.id, u])));
 
@@ -52,6 +72,43 @@
     </Card>
 
     <Card title={m.group_members_title({ count: String(members.length) })} description={m.group_members_body()}>
+        {#if candidates.length > 0}
+            <DemoLocked locked={page.data.demo} block>
+                <form
+                    method="POST"
+                    action="?/add_member"
+                    class="flex flex-wrap items-end gap-2 border-b border-base-300 p-4"
+                    use:enhance={() => {
+                        adding = true;
+                        return async ({ result, update }) => {
+                            await update();
+                            adding = false;
+                            if (result.type === 'success') {
+                                // Ready for the next person
+                                picked = '';
+                                picker?.focus();
+                            }
+                        };
+                    }}
+                >
+                    <Combobox
+                        bind:this={picker}
+                        bind:value={picked}
+                        class="min-w-0 flex-1"
+                        name="user_id"
+                        label={m.group_add_member_label()}
+                        placeholder={m.group_add_member_placeholder()}
+                        options={candidates}
+                        emptyLabel={m.group_add_member_none()}
+                        limit={8}
+                    />
+                    <button class="btn" disabled={!picked || adding}>
+                        {#if adding}<span class="loading loading-spinner loading-sm"></span>{:else}<PlusIcon class="size-4" />{/if}
+                        {m.group_add_member()}
+                    </button>
+                </form>
+            </DemoLocked>
+        {/if}
         {#if form?.member?.error}
             <div class="card-body pb-0">
                 <Alert type="error" message={form.member.error} />
@@ -92,27 +149,6 @@
                 <li class="px-6 py-4 text-sm text-base-content/70">{m.group_members_empty()}</li>
             {/each}
         </ul>
-        {#if candidates.length > 0}
-            <DemoLocked locked={page.data.demo} block>
-                <form method="POST" action="?/add_member" use:enhance class="flex flex-wrap items-end gap-2 border-t border-base-300 p-4">
-                    <div class="min-w-0 flex-1">
-                        <label class="label" for={`${uid}-user`}>
-                            <span class="label-text">{m.group_add_member_label()}</span>
-                        </label>
-                        <select id={`${uid}-user`} name="user_id" class="select mt-2 w-full" required>
-                            <option value="" disabled selected>{m.group_add_member_placeholder()}</option>
-                            {#each candidates as user (user.id)}
-                                <option value={user.id}>{user.display_name} ({user.email})</option>
-                            {/each}
-                        </select>
-                    </div>
-                    <button class="btn">
-                        <PlusIcon class="size-4" />
-                        {m.group_add_member()}
-                    </button>
-                </form>
-            </DemoLocked>
-        {/if}
     </Card>
 
     <Card title={m.group_sops_title({ count: String(sops.length) })} description={m.group_sops_body()}>

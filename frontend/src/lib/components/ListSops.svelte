@@ -123,11 +123,14 @@
           <TagList tags={sop.tags} activeTagId={activeFilters.tag_id} {onTagClick} />
         {/snippet}
 
-        {#snippet trailing()}
+        {#snippet status()}
           {@const pending = pendingStatus(sop)}
           {#if pending}
             <SopVersionStatusBadge status={pending} />
           {/if}
+        {/snippet}
+
+        {#snippet trailing()}
           <!-- The row opens the latest version; this opens the SOP page with all versions -->
           <a
             href={`/sops/${sop.id}`}
