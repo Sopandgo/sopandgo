@@ -112,7 +112,10 @@ func requireSOPActiveRecord(db audit.DBTX, sopID string) error {
 }
 
 // requiredFor, when set, keeps only the SOPs that person must sign now: in use,
-// with a published version, and owed by them (group.OwedCondition).
+// owed by them (group.OwedCondition), and with a published version they have
+// not signed. That is what the dashboard counts as pending
+// (getSignatureStatusByUserIDRecord): any acknowledgment of theirs on the
+// published version counts.
 func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID string, searchQuery string, favoritesOnly, favoritesFirst bool, requiredFor *auth.User, archived ArchiveFilter) ([]SOPListItem, int, error) {
 	var args []any
 	var conditions []string
@@ -146,8 +149,10 @@ func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID strin
 		owed, owedArgs := group.OwedCondition("s.id", *requiredFor)
 		conditions = append(conditions,
 			"s.archived_at IS NULL",
-			"EXISTS (SELECT 1 FROM sop_versions v WHERE v.sop_id = s.id AND "+currentVersionStateSQL+" = 'published')",
+			`EXISTS (SELECT 1 FROM sop_versions v WHERE v.sop_id = s.id AND `+currentVersionStateSQL+` = 'published'
+				AND NOT EXISTS (SELECT 1 FROM sop_acknowledgments a WHERE a.sop_version_id = v.id AND a.user_id = ?))`,
 			owed)
+		args = append(args, requiredFor.ID)
 		args = append(args, owedArgs...)
 	}
 

@@ -224,8 +224,8 @@ func TestSeedShippedDemoData(t *testing.T) {
 		t.Errorf("researcher may sign = %v, want only the pipette check", optional)
 	}
 
-	// "Required for me" in the library: the published SOPs the researcher owes,
-	// signed or not (docs/ops/evaluating.md names them).
+	// "Required for me" in the library: what the researcher still has to sign,
+	// the same SOP their dashboard lists (docs/ops/evaluating.md names it).
 	requiredList, _, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, researcher, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs required: %v", err)
@@ -235,7 +235,7 @@ func TestSeedShippedDemoData(t *testing.T) {
 		requiredTitles = append(requiredTitles, item.Title)
 	}
 	slices.Sort(requiredTitles)
-	wantRequired := []string{"Agarose Gel Electrophoresis (Demo)", "Chemical Spill Response (Demo)", "Lab Waste Segregation (Demo)"}
+	wantRequired := []string{"Chemical Spill Response (Demo)"}
 	if !slices.Equal(requiredTitles, wantRequired) {
 		t.Errorf("researcher required for me = %v, want %v", requiredTitles, wantRequired)
 	}

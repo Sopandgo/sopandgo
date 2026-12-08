@@ -162,7 +162,7 @@ Admins create groups and choose members under **Admin → Groups**, or from a pe
 
 `group.Duties.Owes` in `backend/internal/group` is the only code that decides this. Signature coverage, each person's signature status, the publish email and the SOP list's filter all ask it; the filter uses `group.OwedCondition`, its SQL form, which a test keeps in step with it.
 
-**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to the SOPs in use, with a published version, that the signed-in person owes. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
+**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to what the signed-in person still has to sign: SOPs in use that they owe, whose published version they have not signed yet. That is the same set the dashboard lists as pending, and signing takes an SOP off both. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
 
 ## Tracking signature status
 
