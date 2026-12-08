@@ -12,6 +12,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
 	"github.com/sopandgo/sopandgo/backend/internal/errreport"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/objectstore"
@@ -21,10 +22,12 @@ import (
 
 // Env holds all your initialized services for testing.
 type Env struct {
-	Store        *storage.Storage
-	AuditLogger  *audit.Logger
-	AuthService  *auth.Service
-	SOPService   *sop.Service
+	Store       *storage.Storage
+	AuditLogger *audit.Logger
+	AuthService *auth.Service
+	SOPService  *sop.Service
+	// Groups decides who owes a reader signature on each SOP.
+	Groups       *group.Service
 	MailService  *mail.Service
 	SMTPSettings *mail.SMTPSettingsStore
 	Branding     *branding.Service
@@ -83,6 +86,7 @@ func New(t *testing.T, opts ...Option) *Env {
 	authService.StartSessionsCleanupTask(ctx, 24*time.Hour)
 
 	sopService := sop.NewService(store.DB, auditLogger, dataDir, "test-generator", false, nil)
+	groupService := group.NewService(store.DB, auditLogger)
 
 	// Initialize the exported mock (API tests do not send real SMTP)
 	mockSender := &MockMailSender{}
@@ -119,7 +123,7 @@ func New(t *testing.T, opts ...Option) *Env {
 
 	brandingService := branding.NewService(store.DB, auditLogger)
 
-	apiServer := api.New(config, auditLogger, authService, sopService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
+	apiServer := api.New(config, auditLogger, authService, sopService, groupService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
 
 	errorReporting, err := errreport.NewService(store.DB, errreport.Options{Release: "test"})
 	if err != nil {
@@ -133,6 +137,7 @@ func New(t *testing.T, opts ...Option) *Env {
 		AuditLogger:         auditLogger,
 		AuthService:         authService,
 		SOPService:          sopService,
+		Groups:              groupService,
 		MailService:         mailService,
 		SMTPSettings:        smtpSettingsStore,
 		Branding:            brandingService,

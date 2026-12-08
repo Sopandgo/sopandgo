@@ -783,6 +783,45 @@ var migrations = []migration{
 			return nil
 		},
 	},
+	// v34: SOP groups (internal/group). A group decides who owes a reader
+	// signature on an SOP, not who can read it. An SOP with no row in
+	// sop_groups is owed by every reader, as before groups existed.
+	// name_key is the case-folded name; it keeps names unique beyond ASCII,
+	// which SQLite's NOCASE does not fold.
+	{
+		version: 34,
+		up: func(tx *sql.Tx) error {
+			_, err := tx.Exec(`
+				CREATE TABLE groups (
+					id TEXT PRIMARY KEY,
+					name TEXT NOT NULL,
+					name_key TEXT NOT NULL UNIQUE,
+					description TEXT NOT NULL DEFAULT '',
+					created_at TEXT NOT NULL,
+					updated_at TEXT NOT NULL
+				);
+				CREATE TABLE group_members (
+					group_id TEXT NOT NULL,
+					user_id TEXT NOT NULL,
+					created_at TEXT NOT NULL,
+					PRIMARY KEY (group_id, user_id),
+					FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE,
+					FOREIGN KEY (user_id) REFERENCES users(id)
+				);
+				CREATE INDEX idx_group_members_user ON group_members(user_id);
+				CREATE TABLE sop_groups (
+					sop_id TEXT NOT NULL,
+					group_id TEXT NOT NULL,
+					created_at TEXT NOT NULL,
+					PRIMARY KEY (sop_id, group_id),
+					FOREIGN KEY (sop_id) REFERENCES sops(id),
+					FOREIGN KEY (group_id) REFERENCES groups(id) ON DELETE CASCADE
+				);
+				CREATE INDEX idx_sop_groups_group ON sop_groups(group_id);
+			`)
+			return err
+		},
+	},
 }
 
 func LatestSchemaVersion() int {

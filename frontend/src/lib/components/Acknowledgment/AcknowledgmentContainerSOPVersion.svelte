@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { User, AcknowledgmentWithUser } from '#lib/sdk/types.js';
+    import type { User, AcknowledgmentWithUser, GroupRef } from '#lib/sdk/types.js';
     import AcknowledgmentActionReader from './AcknowledgmentActionReader.svelte';
     import Alert from '../Alert.svelte';
     import Card from '../Card.svelte';
@@ -27,13 +27,16 @@
         acks = [],
         form,
         status,
-        archived = false
+        archived = false,
+        groups = []
     }: {
         user: User;
         acks?: AcknowledgmentWithUser[] | null;
         form?: SignFormResult | null;
         status: string | null;
         archived?: boolean;
+        /** The SOP's groups: who publishing asks to sign. */
+        groups?: GroupRef[];
     } = $props();
 
     // Only a reader signature counts as having read it, as in training coverage;
@@ -48,7 +51,7 @@
 {#if action === 'review'}
     <Card title={m.ack_review_title()}>
         <div class="card-body gap-6">
-            <AcknowledgmentActionApprove {user} {form} />
+            <AcknowledgmentActionApprove {user} {form} {groups} />
             <div class="border-t border-base-300 pt-6">
                 <AcknowledgmentActionReject {user} {form} />
             </div>

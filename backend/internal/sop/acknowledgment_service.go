@@ -1,6 +1,7 @@
 package sop
 
 import (
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 )
 
@@ -41,7 +42,20 @@ func (s *Service) GetAcknowledgmentsByUser(userID string) ([]SOPAcknowledgment, 
 	return getSOPAcknowledgmentsByUserIDRecord(s.db, userID)
 }
 
-// GetSignatureStatusByUser returns the status of all published SOPs for a user
-func (s *Service) GetSignatureStatusByUser(userID string) ([]UserSignatureStatus, error) {
-	return getSignatureStatusByUserIDRecord(s.db, userID)
+// GetSignatureStatusByUser returns the status of every published SOP for a
+// user. Required marks the ones they owe a signature on (group.Duties); the
+// rest they may sign voluntarily.
+func (s *Service) GetSignatureStatusByUser(user auth.User) ([]UserSignatureStatus, error) {
+	duties, err := s.groups.Duties()
+	if err != nil {
+		return nil, err
+	}
+	statuses, err := getSignatureStatusByUserIDRecord(s.db, user.ID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range statuses {
+		statuses[i].Required = duties.Owes(statuses[i].SOPID, user)
+	}
+	return statuses, nil
 }

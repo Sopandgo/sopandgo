@@ -9,7 +9,8 @@
         SettingsIcon,
         ShieldCheckIcon,
         ShieldUserIcon,
-        UsersIcon
+        UsersIcon,
+        UsersRoundIcon
     } from '@lucide/svelte';
     import BrandLogo from '#lib/components/BrandLogo.svelte';
     import { brandName, DEFAULT_BRAND_NAME, isCustomBranding } from '#lib/branding.js';
@@ -76,6 +77,7 @@
             <ul class="menu w-full">
                 {@render rule(m.page_admin())}
                 {@render item('admin/users', m.nav_users(), sectionCurrent('/admin/users'), UsersIcon)}
+                {@render item('admin/groups', m.nav_groups(), sectionCurrent('/admin/groups'), UsersRoundIcon)}
                 {@render item(
                     'admin/sessions',
                     m.nav_sessions(),
@@ -135,6 +137,7 @@
         | 'sops'
         | 'audit-logs'
         | 'admin/users'
+        | 'admin/groups'
         | 'admin/sessions'
         | 'admin/integrity'
         | 'admin/settings',

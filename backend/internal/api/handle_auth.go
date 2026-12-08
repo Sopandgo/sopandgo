@@ -77,8 +77,13 @@ func (s *Server) handleUpdateMyTheme(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleGetMySignatureStatus(w http.ResponseWriter, r *http.Request) {
 	userID := GetUserID(r.Context())
+	user, err := s.authService.GetUserByID(userID)
+	if err != nil || user == nil {
+		http.Error(w, "Failed to get signature status", http.StatusInternalServerError)
+		return
+	}
 
-	statuses, err := s.sopService.GetSignatureStatusByUser(userID)
+	statuses, err := s.sopService.GetSignatureStatusByUser(*user)
 	if err != nil {
 		http.Error(w, "Failed to get signature status", http.StatusInternalServerError)
 		return

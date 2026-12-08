@@ -7,7 +7,8 @@
     import ToggleUserStatus from './ToggleUserStatus.svelte';
     import ResetUserTwoFactor from './ResetUserTwoFactor.svelte';
     import SelectUserRole from './SelectUserRole.svelte';
-    import type { User } from '#lib/sdk/types.js';
+    import type { AdminUser, Group } from '#lib/sdk/types.js';
+    import EditUserGroups from './EditUserGroups.svelte';
     import Card from './Card.svelte';
     import { MailIcon, CheckIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -15,7 +16,9 @@
     import { eventLabel } from '#lib/notifications.js';
 
     interface Props {
-        items?: User[] | null;
+        items?: AdminUser[] | null;
+        /** Every group, for the per-user group editor. */
+        groups?: Group[];
         currentUserId?: string | null;
         mailMode?: 'smtp' | 'manual_links';
         form?: any;
@@ -23,7 +26,7 @@
         optOuts?: Record<string, string[]>;
     }
 
-    let { items = [], currentUserId = null, mailMode = 'smtp', form = null, optOuts = {} }: Props = $props();
+    let { items = [], groups = [], currentUserId = null, mailMode = 'smtp', form = null, optOuts = {} }: Props = $props();
 
     let users = $derived(items ?? []);
 
@@ -45,6 +48,11 @@
             {#if form?.triggerPasswordReset?.error}
                 <li class="px-4 pt-4">
                     <Alert type="error" message={form.triggerPasswordReset.error} />
+                </li>
+            {/if}
+            {#if form?.setUserGroups?.error}
+                <li class="px-4 pt-4">
+                    <Alert type="error" message={form.setUserGroups.error} />
                 </li>
             {/if}
             {#if form?.resetTwoFactor?.error}
@@ -100,6 +108,11 @@
                             <div class="text-xs text-base-content/70">
                                 {m.common_created({ when: new Date(user.created_at).toLocaleString(getLocale()) })}
                             </div>
+                            <div class="text-xs text-base-content/70">
+                                {user.groups?.length
+                                    ? m.users_groups({ groups: user.groups.map((g) => g.name).join(', ') })
+                                    : m.users_no_groups()}
+                            </div>
                             {#if optOuts[user.id]?.length}
                                 <div class="text-xs text-base-content/70">
                                     {m.users_email_opt_outs({ events: optOuts[user.id].map(eventLabel).join(', ') })}
@@ -154,6 +167,8 @@
                                 {/if}
                             </button>
                         </form>
+
+                        <EditUserGroups {user} {groups} />
 
                         {#if user.two_factor_enabled && user.role !== 'admin' && user.id !== currentUserId}
                             <ResetUserTwoFactor {user} />

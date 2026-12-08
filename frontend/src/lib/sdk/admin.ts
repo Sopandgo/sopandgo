@@ -1,5 +1,6 @@
 import type { Client } from './client';
-import type { 
+import type {
+    AdminUser,
     User, 
     UserRole, 
     AdminIntegrity, 
@@ -43,7 +44,7 @@ export const admin = (client: Client) => ({
     /**
      * List all registered users.
      */
-    listUsers: async (): Promise<User[]> => {
+    listUsers: async (): Promise<AdminUser[]> => {
         const res = await client.fetch('/admin/users', {
             method: 'GET'
         });

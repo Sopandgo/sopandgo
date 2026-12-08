@@ -4,6 +4,7 @@ import (
 	"database/sql"
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/pdfgen"
 )
 
@@ -20,6 +21,8 @@ type Service struct {
 	pdfGenerator        pdfgen.Renderer
 	pdfGeneratorVersion string
 	pdfExportEnabled    bool
+	// groups decides who owes a reader signature (group.Duties).
+	groups *group.Service
 }
 
 // NewService creates a new SOP service instance.
@@ -31,6 +34,7 @@ func NewService(db *sql.DB, l *audit.Logger, dataDir string, pdfGeneratorVersion
 		pdfGenerator:        renderer,
 		pdfGeneratorVersion: pdfGeneratorVersion,
 		pdfExportEnabled:    pdfExportEnabled,
+		groups:              group.NewService(db, l),
 	}
 }
 

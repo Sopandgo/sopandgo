@@ -9,6 +9,7 @@ export interface Crumb {
 
 type CrumbData = {
 	sop?: { id: string; title: string };
+	group?: { id: string; name: string };
 	versionSummary?: { version: number; created_at: string; status?: string };
 	[key: string]: unknown;
 };
@@ -53,6 +54,13 @@ export function breadcrumbsFor(routeId: string | null, data: CrumbData): Crumb[]
 			return [{ label: m.nav_users() }];
 		case '/admin/sessions':
 			return [{ label: m.nav_sessions() }];
+		case '/admin/groups':
+			return [{ label: m.nav_groups() }];
+		case '/admin/groups/[group_id]':
+			return [
+				{ label: m.nav_groups(), href: '/admin/groups' },
+				{ label: data.group?.name ?? m.page_group() }
+			];
 		case '/(app)/audit-logs':
 			return [{ label: m.nav_audit_logs() }];
 		case '/admin/integrity':

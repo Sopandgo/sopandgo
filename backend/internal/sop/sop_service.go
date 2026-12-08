@@ -85,7 +85,13 @@ func (s *Service) GetSOPByIDWithTags(id string, viewerUserID string) (*SOPWithTa
 		return nil, err
 	}
 
+	groups, err := s.groups.GroupsOfSOP(id)
+	if err != nil {
+		return nil, err
+	}
+
 	out := &SOPWithTags{
+		Groups:        groups,
 		ID:            base.ID,
 		Title:         base.Title,
 		CreatedAt:     base.CreatedAt,

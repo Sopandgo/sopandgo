@@ -5,10 +5,14 @@ export const load: PageServerLoad = async ({ locals }) => {
     if (!locals.user) {
         throw redirect(303, '/login');
     }
-    const signatureStatus = await locals.api.auth.getSignatureStatus().catch(() => []);
+    const [signatureStatus, groups] = await Promise.all([
+        locals.api.auth.getSignatureStatus().catch(() => []),
+        locals.api.groups.mine().catch(() => null)
+    ]);
 
     return {
         user: locals.user,
-        signatureStatus
+        signatureStatus,
+        groups
     };
 };

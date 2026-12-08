@@ -68,6 +68,10 @@ func TestDemoConfigWithoutKey(t *testing.T) {
 	if n := countRows(t, store, `SELECT COUNT(*) FROM users WHERE email = ? AND is_active = 0`, demoFormerUser.email); n != 1 {
 		t.Errorf("deactivated former user rows = %d, want 1", n)
 	}
+	if n := countRows(t, store, `SELECT COUNT(*) FROM group_members m JOIN users u ON u.id = m.user_id JOIN groups g ON g.id = m.group_id
+		WHERE u.email = ? AND g.name = ?`, demoFormerUser.email, demoBenchGroup); n != 1 {
+		t.Errorf("the former user should stay on the bench: %d rows", n)
+	}
 
 	pub, err := ns.GetPublic()
 	if err != nil {

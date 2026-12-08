@@ -11,6 +11,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
 	"github.com/sopandgo/sopandgo/backend/internal/errreport"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
@@ -30,6 +31,7 @@ type Server struct {
 	auditLogger         *audit.Logger
 	authService         *auth.Service
 	sopService          *sop.Service
+	groupService        *group.Service
 	mailService         *mail.Service
 	smtpSettings        *mail.SMTPSettingsStore
 	notifyService       *notify.Service
@@ -87,6 +89,7 @@ func New(
 	auditLogger *audit.Logger,
 	authService *auth.Service,
 	sopService *sop.Service,
+	groupService *group.Service,
 	mailService *mail.Service,
 	smtpSettings *mail.SMTPSettingsStore,
 	notifyService *notify.Service,
@@ -101,6 +104,7 @@ func New(
 		auditLogger:         auditLogger,
 		authService:         authService,
 		sopService:          sopService,
+		groupService:        groupService,
 		mailService:         mailService,
 		smtpSettings:        smtpSettings,
 		notifyService:       notifyService,
@@ -114,7 +118,7 @@ func New(
 		mux:                 http.NewServeMux(),
 	}
 
-	WireNotify(notifyService, authService, mailService, smtpSettings, config.Origin)
+	WireNotify(notifyService, authService, groupService, mailService, smtpSettings, config.Origin)
 	s.registerRoutes()
 	s.handler = s.mux
 	if config.DemoMode {
@@ -174,6 +178,7 @@ func (s *Server) registerRoutes() {
 	s.handle("DELETE /api/auth/me/avatar", protected(s.handleDeleteMyAvatar))
 	s.handle("GET /api/auth/me", protected(s.handleGetMe))
 	s.handle("GET /api/auth/me/signature-status", protected(s.handleGetMySignatureStatus))
+	s.handle("GET /api/auth/me/groups", protected(s.handleGetMyGroups))
 	s.handle("GET /api/auth/me/notification-preferences", protected(s.handleGetMyNotificationPreferences))
 	s.handle("PUT /api/auth/me/notification-preferences", protected(s.handlePutMyNotificationPreference))
 	// two-factor (self-service). Endpoints that check the password share the login limiter.
@@ -215,6 +220,35 @@ func (s *Server) registerRoutes() {
 	)
 	s.handle("DELETE /api/sops/{sopID}/tags/{tagID}", protected(
 		s.requireScope(auth.ScopeSOPWrite, s.handleDetachTagFromSOP)),
+	)
+
+	// groups: who owes a reader signature (internal/group). Admins manage
+	// groups and members; approvers set an SOP's groups, as they archive it.
+	// Group names are not secret, member lists are.
+	s.handle("GET /api/groups", protected(s.handleListGroups))
+	s.handle("POST /api/groups", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleCreateGroup)),
+	)
+	s.handle("PATCH /api/groups/{groupID}", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleUpdateGroup)),
+	)
+	s.handle("DELETE /api/groups/{groupID}", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleDeleteGroup)),
+	)
+	s.handle("GET /api/groups/{groupID}/members", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleListGroupMembers)),
+	)
+	s.handle("GET /api/groups/{groupID}/sops", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleListGroupSOPs)),
+	)
+	s.handle("PUT /api/groups/{groupID}/members/{userID}", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleAddGroupMember)),
+	)
+	s.handle("DELETE /api/groups/{groupID}/members/{userID}", protected(
+		s.requireScope(auth.ScopeAdminTools, s.handleRemoveGroupMember)),
+	)
+	s.handle("PUT /api/sops/{sopID}/groups", protected(
+		s.requireScope(auth.ScopeSOPSignApprover, s.handleSetSOPGroups)),
 	)
 
 	// sop versions

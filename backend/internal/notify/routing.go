@@ -22,6 +22,12 @@ type Recipient struct {
 // Directory lists the instance's user accounts.
 type Directory interface {
 	Recipients() ([]Recipient, error)
+	// RequiredReaders returns the IDs of the people who owe a reader
+	// signature on sopID (internal/group). The publish email goes to them.
+	RequiredReaders(sopID string) (map[string]bool, error)
+	// GroupsInUse reports whether the instance has any group, so who a
+	// publish email reaches depends on the SOP.
+	GroupsInUse() (bool, error)
 }
 
 // Recipient kinds in a delivery.
@@ -148,6 +154,14 @@ func (s *Service) planEmail(p *Plan, ev Event, spec EventSpec, orgLocale string)
 		if err != nil {
 			return err
 		}
+		// A reader email about an SOP goes to the people who owe a signature
+		// on it, the same rule as signature coverage.
+		var required map[string]bool
+		if spec.Audience == AudienceReaders && ev.SOPID != "" {
+			if required, err = s.dir.RequiredReaders(ev.SOPID); err != nil {
+				return err
+			}
+		}
 		for _, r := range people {
 			reason := audienceReason(spec, ev, r)
 			if reason == "" {
@@ -159,6 +173,8 @@ func (s *Service) planEmail(p *Plan, ev Event, spec EventSpec, orgLocale string)
 			switch {
 			case !r.Active:
 				skip(ReasonInactive)
+			case required != nil && !required[r.ID]:
+				skip(ReasonNotRequired)
 			case ev.ActorID != "" && r.ID == ev.ActorID:
 				skip(ReasonActor)
 			case r.Email == "":

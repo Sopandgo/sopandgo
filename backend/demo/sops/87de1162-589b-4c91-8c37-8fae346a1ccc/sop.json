@@ -1,5 +1,6 @@
 {
   "tags": ["Molecular Biology"],
+  "groups": ["Molecular Biology bench"],
   "change_summaries": [
     "Initial release",
     "Expanded casting steps, added gel documentation, a lane plan and troubleshooting"

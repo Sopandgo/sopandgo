@@ -13,7 +13,8 @@
 
   let { status = [] }: Props = $props();
 
-  let { actionRequired, notStarted, upToDate } = $derived(partitionSignatureStatus(status));
+  // Required SOPs first; the ones the user's groups leave out come last.
+  let { actionRequired, notStarted, upToDate, optional } = $derived(partitionSignatureStatus(status));
 </script>
 
 <Card title={m.signatures_heading()}>
@@ -59,7 +60,16 @@
       {/each}
     {/if}
 
-    {#if !actionRequired.length && !notStarted.length && !upToDate.length}
+    {#if optional.length > 0}
+      <ListHeading>{m.signatures_optional()}</ListHeading>
+      {#each optional as sop (sop.sop_id)}
+        <ListRow href={`/sops/${sop.sop_id}/v/latest`} title={sop.title} icon={FileTextIcon}>
+          {#snippet meta()}<span class="font-mono">{m.common_version({ version: String(sop.latest_version) })}</span>{/snippet}
+        </ListRow>
+      {/each}
+    {/if}
+
+    {#if !actionRequired.length && !notStarted.length && !upToDate.length && !optional.length}
       <li class="p-6 text-sm text-base-content/70">{m.signatures_empty()}</li>
     {/if}
   </ul>

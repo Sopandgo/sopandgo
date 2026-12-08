@@ -25,7 +25,7 @@ DeliverDue()                        worker, every minute and on RunSoon
 | Event | Group | Severity | Email goes to |
 | --- | --- | --- | --- |
 | `sop_rc` | lifecycle | info | approvers (`can_approve`) |
-| `sop_published` | lifecycle | info | readers (`can_read`); mandatory |
+| `sop_published` | lifecycle | info | the SOP's required readers (`can_read`, narrowed by its groups); mandatory |
 | `sop_rejected` | lifecycle | warning | the version's author |
 | `break_glass_used` | security | critical | admins and the ops address; mandatory |
 | `integrity_check_failed` | security | critical | admins and the ops address |
@@ -34,11 +34,13 @@ DeliverDue()                        worker, every minute and on RunSoon
 | `backup_s3_failed` | operations | critical | admins and the ops address |
 | `backup_restored` | operations | warning | admins and the ops address |
 
+Who owes a signature on an SOP is decided in `backend/internal/group`, not here: for a reader email about an SOP, `Plan` asks `Directory.RequiredReaders(sopID)` and skips the other readers with `not_required`. Once the instance has a group, the routing table marks the `sop_published` row `audience_varies`, and its `audience_count` is the most it can reach.
+
 The person who caused an event is never emailed about it. Deactivated users and users without an address are skipped. A user may switch off any email except a mandatory one (`prefs.go`); `MandatoryReason` says why (`version_in_force`, `security_alert`).
 
 ## Routing
 
-`notification_routes` holds one switch per event and channel. Migration 33 seeded it from the old per-channel event lists and switched email on for every event. `Plan` returns each delivery with its reason (`approver`, `reader`, `author`, `admin`, `ops_address`, `routed`) and each skip with its reason (`route_off`, `channel_off`, `not_configured`, `mail_off`, `actor`, `inactive`, `no_email`, `opted_out`, `no_author`). Settings → Notifications, `POST /api/admin/notifications/preview` and `sopandgo notify plan` all show this plan.
+`notification_routes` holds one switch per event and channel. Migration 33 seeded it from the old per-channel event lists and switched email on for every event. `Plan` returns each delivery with its reason (`approver`, `reader`, `author`, `admin`, `ops_address`, `routed`) and each skip with its reason (`route_off`, `channel_off`, `not_configured`, `mail_off`, `actor`, `inactive`, `not_required`, `no_email`, `opted_out`, `no_author`). Settings → Notifications, `POST /api/admin/notifications/preview` and `sopandgo notify plan` all show this plan.
 
 ## Outbox
 
@@ -86,4 +88,4 @@ Every channel sends through `postJSON` (`post.go`). Its errors name the destinat
 
 What each channel receives is pinned by golden files in `testdata/` (the webhook envelope, and Slack, Gotify and email in English, German and Japanese). After a deliberate change, run `go test ./internal/notify -run TestGolden -update` and review the diff.
 
-Wiring to users and mail lives in `backend/internal/api/notify_wiring.go`. Admin handlers: `/api/admin/notifications*` and `/api/admin/settings/integrations/*` (see `backend/internal/api/api.go`). Operator docs: `docs/ops/deployment.md`. Navigating the HTTP surface: `docs/dev/api-reference.md`.
+Wiring to users, groups and mail lives in `backend/internal/api/notify_wiring.go`. Admin handlers: `/api/admin/notifications*` and `/api/admin/settings/integrations/*` (see `backend/internal/api/api.go`). Operator docs: `docs/ops/deployment.md`. Navigating the HTTP surface: `docs/dev/api-reference.md`.

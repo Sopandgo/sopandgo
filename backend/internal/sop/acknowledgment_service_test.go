@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/testenv"
@@ -165,7 +166,7 @@ func TestService_GetSignatureStatusByUser(t *testing.T) {
 	time.Sleep(15 * time.Millisecond)
 
 	// Check status before reader signs
-	statuses, err := env.SOPService.GetSignatureStatusByUser(readerID)
+	statuses, err := env.SOPService.GetSignatureStatusByUser(userByID(t, env, readerID))
 	if err != nil {
 		t.Fatalf("GetSignatureStatusByUser failed: %v", err)
 	}
@@ -186,7 +187,7 @@ func TestService_GetSignatureStatusByUser(t *testing.T) {
 	}
 
 	// Check status after reader signs V1
-	statuses, _ = env.SOPService.GetSignatureStatusByUser(readerID)
+	statuses, _ = env.SOPService.GetSignatureStatusByUser(userByID(t, env, readerID))
 	if !statuses[0].HasSignedLatest {
 		t.Error("Expected HasSignedLatest to be true after signing V1")
 	}
@@ -199,11 +200,20 @@ func TestService_GetSignatureStatusByUser(t *testing.T) {
 	}
 
 	// Check status after V2 published (reader has not signed V2)
-	statuses, _ = env.SOPService.GetSignatureStatusByUser(readerID)
+	statuses, _ = env.SOPService.GetSignatureStatusByUser(userByID(t, env, readerID))
 	if statuses[0].HasSignedLatest {
 		t.Error("Expected HasSignedLatest to be false after V2 published")
 	}
 	if !statuses[0].SignedOlderVersion {
 		t.Error("Expected SignedOlderVersion to be true after V2 published")
 	}
+}
+
+func userByID(t *testing.T, env *testenv.Env, id string) auth.User {
+	t.Helper()
+	u, err := env.AuthService.GetUserByID(id)
+	if err != nil || u == nil {
+		t.Fatalf("get user %s: %v", id, err)
+	}
+	return *u
 }

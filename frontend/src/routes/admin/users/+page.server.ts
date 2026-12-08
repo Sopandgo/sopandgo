@@ -20,15 +20,39 @@ export const load: PageServerLoad = async ({ locals }) => {
             console.error('Failed to load email opt-outs:', err);
             return {};
         });
-        return { users, smtp, optOuts };
+        const groups = await locals.api.groups.list().catch((err) => {
+            console.error('Failed to load groups:', err);
+            return [];
+        });
+        return { users, smtp, optOuts, groups };
     } catch (err) {
         console.error('Failed to load users:', err);
         // Return empty array to prevent page crash while allowing UI to show state
-        return { users: [], smtp: null, optOuts: {} };
+        return { users: [], smtp: null, optOuts: {}, groups: [] };
     }
 };
 
 export const actions: Actions = {
+    // Ticked groups become the user's groups: missing ones are joined, unticked
+    // ones left. Each change is audited as a membership change.
+    setUserGroups: async ({ locals, request }) => {
+        const fd = await request.formData();
+        const userId = String(fd.get('user_id') ?? '').trim();
+        if (!userId) return fail(400, { setUserGroups: { error: m.error_missing_user() } });
+        const wanted = new Set(fd.getAll('group_id').map(String));
+        try {
+            const user = (await locals.api.admin.listUsers()).find((u) => u.id === userId);
+            if (!user) return fail(404, { setUserGroups: { error: m.error_missing_user() } });
+            const current = new Set(user.groups.map((g) => g.id));
+            for (const id of wanted) if (!current.has(id)) await locals.api.groups.addMember(id, userId);
+            for (const id of current) if (!wanted.has(id)) await locals.api.groups.removeMember(id, userId);
+            return { setUserGroups: { ok: true } };
+        } catch (err) {
+            console.error('Set user groups failed:', err);
+            return fail(500, { setUserGroups: { error: m.error_user_groups() } });
+        }
+    },
+
     registerUser: async ({ locals, request }) => {
         const fd = await request.formData();
 

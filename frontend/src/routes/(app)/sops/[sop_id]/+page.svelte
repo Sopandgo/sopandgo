@@ -16,6 +16,9 @@
   import Card from '#lib/components/Card.svelte';
   import CardPageHeading from '#lib/components/CardPageHeading.svelte';
   import SopArchivedNotice from '#lib/components/SopArchivedNotice.svelte';
+  import SopGroups from '#lib/components/SopGroups.svelte';
+  import SopSignatureCoverage from '#lib/components/SopSignatureCoverage.svelte';
+  import GroupChips from '#lib/components/GroupChips.svelte';
   import { enhance } from '$app/forms';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
@@ -37,6 +40,7 @@
   let unarchiving = $state(false);
   let archiveFailed = $derived(form?.action === 'archive');
   let unarchiveFailed = $derived(form?.action === 'unarchive');
+  let groupsResult = $derived(form?.action === 'set_groups');
   $effect(() => {
     if (archiveFailed) archiveOpen = true;
   });
@@ -178,11 +182,22 @@
         </div>
       {/if}
 
-      {#if form?.message && !archiveFailed && !unarchiveFailed}
+      {#if form?.message && !archiveFailed && !unarchiveFailed && !groupsResult}
         <Alert type="error" message={form.message} />
       {/if}
     </div>
   </Card>
+
+  <SopGroups
+    groups={data.sop.groups ?? []}
+    allGroups={data.allGroups ?? []}
+    canEdit={canArchive}
+    {form}
+  />
+
+  {#if canArchive && !archive && data.coverage !== undefined}
+    <SopSignatureCoverage coverage={data.coverage} />
+  {/if}
 
   <ListSopVersions sopId={data.sop.id} items={versions} />
 
@@ -296,11 +311,14 @@
         </form>
       {/snippet}
 
-      {#if unarchiveFailed && form?.message}
-        <div class="card-body">
+      <!-- Groups survive archiving, unless a deleted group took itself off -->
+      <div class="card-body gap-2">
+        <p class="text-sm text-base-content/70">{m.sop_unarchive_groups()}</p>
+        <GroupChips groups={data.sop.groups ?? []} />
+        {#if unarchiveFailed && form?.message}
           <Alert type="error" message={form.message} />
-        </div>
-      {/if}
+        {/if}
+      </div>
     </Card>
   {/if}
 </div>

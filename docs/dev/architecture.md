@@ -11,7 +11,7 @@ The backend is strictly divided into three distinct layers:
   * **Behavior:** "Dumb" logic-wise, but Security-Smart. It enforces IP-based Rate Limiting (Token Bucket) and handles Proxy IP Resolution before calling the Service layer.
 
 
-2. **Service Layer (`auth`, `sop`, `audit`, `mail`, `notify`, `backup`, `anchor`, `branding`, `errreport` packages):**
+2. **Service Layer (`auth`, `sop`, `group`, `audit`, `mail`, `notify`, `backup`, `anchor`, `branding`, `errreport` packages):**
   * **Role:** The core brain of the application.
   * **Behavior:** Manages business rules, executes atomic database transactions, enforces concurrency locks, and calculates cryptographic integrity hashes.
 
@@ -30,7 +30,8 @@ The system is built around these core entities:
 * **Two-factor authentication:** `user_two_factor` holds each user's TOTP secret sealed with `SECRET_ENCRYPTION_KEY`; `two_factor_recovery_codes` (admins only) and `two_factor_email_codes` hold SHA-256 hashes. `app_settings.two_factor_policy` (`none`, `email`, `totp`) is the organization's required second factor. Details in `docs/dev/auth-architecture.md`.
 * **SOP & Version:** An SOP is a logical container; a Version holds append-only Markdown content plus a lifecycle status (`draft` / `rc` / `published` / `rejected` / `superseded`). An approver or admin can archive the container. Archiving deletes nothing: the SOP stays readable, becomes read-only, and leaves the default list and signature tracking.
 * **Acknowledgment:** A user's signature on one exact version, of type `author` (written when the version is created), `approver` (written by approve) or `reader`.
-* **Tag:** Global label attachable to SOP containers; admins can deactivate tags.
+* **Tag:** Global label attachable to SOP containers; admins can deactivate tags. Tags only help people find SOPs.
+* **Group:** A named set of people (`groups`, `group_members`) that decides who owes a reader signature on the SOP containers it is assigned to (`sop_groups`). An SOP without groups is owed by every reader. `group.Duties` / `RequiredReaders` is the only rule: signature coverage, each person's signature status and the publish email all ask it. A group never limits who can read or sign. See `backend/internal/group/README.md` and `docs/adr/0005-groups-decide-who-owes-a-signature-not-who-can-read.md`.
 * **SOP favorite:** A private link between a **User** and an **SOP** (`sop_favorites` in SQLite). Used for bookmarks and list ordering; not shared between users.
 * **Asset:** Immutable files (images/PDFs) linked to specific SOPs.
 * **Audit Event:** A cryptographically linked, permanent record of a state change or significant system action.
@@ -148,6 +149,7 @@ The SDK is organized into domain-specific modules that mirror the backend servic
 * **`auth`**: Handles login, logout, password updates, and session refreshes (sets HTTP-only cookies in SvelteKit).
 * **`sops`**: Manages SOP containers, versions (including promote / approve / reject), summaries, acknowledgments, PDF download proxy, and **per-user favorites** (`favorite` / `unfavorite`, list filters `favorites_only` / `favorites_first`).
 * **`tags`**: Creates/lists tags and attaches/detaches them on SOPs.
+* **`groups`**: Lists, creates, renames and deletes groups (`GroupInUseError` lists the SOPs that block a delete), changes members, sets an SOP's groups, and reads the signed-in user's groups.
 * **`assets`**: Handles binary file uploads, metadata retrieval, and integrity checks.
 * **`branding`**: Reads the public name, colours and logo.
 * **`admin`**: High-privileged operations including user management, session revocation, **audit log listing**, global integrity scans, audit anchoring, mail, security, branding, integration and error reporting settings, and backup export/validate/staged restore (`/api/admin/backups/*`) with the S3 schedule.

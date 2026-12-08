@@ -217,7 +217,7 @@ func TestService_ArchivedSOPLeavesListsAndSignatures(t *testing.T) {
 		t.Fatalf("archived favorite still listed: %v", ids(favs))
 	}
 
-	statuses, err := env.SOPService.GetSignatureStatusByUser(readerID)
+	statuses, err := env.SOPService.GetSignatureStatusByUser(userByID(t, env, readerID))
 	if err != nil {
 		t.Fatalf("signature status: %v", err)
 	}

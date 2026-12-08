@@ -13,6 +13,7 @@ const (
 	EntityAcknowledgment = "acknowledgment"
 	EntityNotification   = "notification"
 	EntityIntegration    = "integration"
+	EntityGroup          = "group"
 )
 
 const (
@@ -93,6 +94,12 @@ const (
 	EventIntegrityBaseline              = "integrity_baseline"
 	EventBackupRestored                 = "backup_restored"
 	EventAuditEvidenceExported          = "audit_evidence_exported"
+	EventGroupCreated                   = "group_created"
+	EventGroupUpdated                   = "group_updated"
+	EventGroupDeleted                   = "group_deleted"
+	EventGroupMemberAdded               = "group_member_added"
+	EventGroupMemberRemoved             = "group_member_removed"
+	EventSOPGroupsChanged               = "sop_groups_changed"
 )
 
 var knownEventTypes = map[string]struct{}{
@@ -170,6 +177,12 @@ var knownEventTypes = map[string]struct{}{
 	EventIntegrityBaseline:              {},
 	EventBackupRestored:                 {},
 	EventAuditEvidenceExported:          {},
+	EventGroupCreated:                   {},
+	EventGroupUpdated:                   {},
+	EventGroupDeleted:                   {},
+	EventGroupMemberAdded:               {},
+	EventGroupMemberRemoved:             {},
+	EventSOPGroupsChanged:               {},
 }
 
 var knownEntityTypes = map[string]struct{}{
@@ -183,4 +196,5 @@ var knownEntityTypes = map[string]struct{}{
 	EntityAcknowledgment: {},
 	EntityNotification:   {},
 	EntityIntegration:    {},
+	EntityGroup:          {},
 }

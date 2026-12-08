@@ -308,6 +308,48 @@ export interface SOPDetail extends SOP {
     published_version_id: string | null;
     /** Set while the SOP is archived: read-only, and hidden from the default list. */
     archive: SOPArchive | null;
+    /** Groups whose members owe a reader signature; empty means every reader does. */
+    groups: GroupRef[];
+}
+
+/** A group's id and name, as SOPs, users and coverage list them. */
+export interface GroupRef {
+    id: string;
+    name: string;
+}
+
+/**
+ * A group decides who owes a reader signature on the SOPs it is assigned to.
+ * It never limits who can read or sign. `GET /groups`.
+ */
+export interface Group extends GroupRef {
+    description: string;
+    created_at: string;
+    updated_at: string;
+    member_count: number;
+    sop_count: number;
+}
+
+/** One person in a group. `can_sign` is false for auditors and deactivated accounts. */
+export interface GroupMember {
+    user_id: string;
+    display_name: string;
+    email: string;
+    role: UserRole;
+    is_active: boolean;
+    can_sign: boolean;
+}
+
+/** An SOP that uses a group. */
+export interface GroupSOP {
+    id: string;
+    title: string;
+    archived: boolean;
+}
+
+/** A row of `GET /admin/users`: the account plus the groups it is in. */
+export interface AdminUser extends User {
+    groups: GroupRef[];
 }
 
 export interface Tag {
@@ -466,6 +508,8 @@ export interface NotificationMatrixRow {
     email_mandatory: boolean;
     mandatory_reason?: MandatoryReason;
     audience_count: number;
+    /** The email goes to the readers an SOP's groups name: `audience_count` is the most it reaches. */
+    audience_varies: boolean;
     routes: Partial<Record<NotificationChannel, boolean>>;
 }
 
@@ -684,8 +728,16 @@ export interface SOPTrainingCoverage {
     has_published: boolean;
     version_id?: string;
     version?: number;
+    /** The SOP's groups; empty means every reader owes a signature. */
+    groups: GroupRef[];
+    /** The SOP has groups, but no member can sign. */
+    no_one_required: boolean;
+    /** Required readers who signed the published version. */
     signed: TrainingMember[];
+    /** Required readers who have not. */
     unsigned: TrainingMember[];
+    /** Readers who signed without owing it. */
+    signed_not_required: TrainingMember[];
 }
 
 export interface UserSignatureStatus {
@@ -696,4 +748,6 @@ export interface UserSignatureStatus {
     has_signed_latest: boolean;
     signed_older_version: boolean;
     last_sign_date?: string;
+    /** The user owes a signature on this SOP; the others they may sign voluntarily. */
+    required: boolean;
 }
