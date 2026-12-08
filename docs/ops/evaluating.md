@@ -73,7 +73,7 @@ Every SOP has at least one figure and a few tables, such as a flowchart, a loadi
 
 1. Sign in as **`researcher@demo.local`** (or change the admin password, then explore as admin).
 2. Open the **home dashboard** — one SOP waits for a signature, plus favorites and recently published versions.
-3. Browse the **library** (`/sops`), filter by a tag, and open a seeded SOP. On *Chemical Spill Response*, compare v1 with v2.
+3. Browse the **library** (`/sops`), filter by a tag or turn on **Required for me**: the researcher owes three published SOPs (*Agarose Gel Electrophoresis*, *Chemical Spill Response*, *Lab Waste Segregation*), signed or not. Then open a seeded SOP. On *Chemical Spill Response*, compare v1 with v2.
 4. Open a published version: read the Markdown, and check acknowledgments if your role allows it.
 5. Sign in as **`manager@demo.local`** and continue the *Bacterial Glycerol Stock Preparation* **draft**: a new version opens with the draft's text. Add a table or a link from the toolbar, paste a few spreadsheet cells, or drop an image onto the text. On a wide screen, **Side by side** shows the finished page while you type. To try Word import, use **Replace with Word document…** in the editor's sidebar. A new SOP's first version instead opens with start choices: an SOP outline, **Import from Word**, or an empty document.
 6. Sign in as **`qa@demo.local`** (or admin) and approve the waiting *Autoclave Operation* release candidate. The manager, who is in *Equipment owners*, then has a new SOP version to sign; the researcher may sign it but does not owe it. Open the SOP to see its groups and its signature coverage.

@@ -7,6 +7,7 @@
   import EmptyState from '#lib/components/EmptyState.svelte';
   import {
     ArchiveIcon,
+    ClipboardCheckIcon,
     NotebookIcon,
     NotebookPenIcon,
     PlusIcon,
@@ -25,6 +26,8 @@
   let canCreate = $derived(['admin', 'approver', 'editor'].includes(data.user!.role));
   // Archived SOPs are read-only, so their view offers no way to create one
   let showArchived = $derived(data.filters.archived);
+  // Auditors owe no signatures, so "Required for me" would always be empty for them
+  let canSign = $derived(data.user!.role !== 'auditor');
 
   // Local UI state mirrors URL-backed filters (avoid capturing only initial `data`)
   let searchTerm = $state('');
@@ -82,7 +85,12 @@
   ];
 
   function setArchived(archived: boolean) {
-    updateQuery({ archived: archived ? 'only' : null }, true);
+    // Nobody signs an archived SOP: the archive view drops "Required for me"
+    updateQuery({ archived: archived ? 'only' : null, required_for_me: null }, true);
+  }
+
+  function setRequiredForMe(on: boolean) {
+    updateQuery({ required_for_me: on ? 'true' : null }, true);
   }
 
   let favoritesMode = $derived<FavoritesMode>(
@@ -104,7 +112,7 @@
     searchTerm = '';
     // Keep the user on the same route but strip filter params (and reset offset)
     updateQuery(
-      { q: null, tag_id: null, favorites_only: null, favorites_first: null, archived: null },
+      { q: null, tag_id: null, favorites_only: null, favorites_first: null, required_for_me: null, archived: null },
       true
     );
   }
@@ -116,13 +124,14 @@
         data.filters.tag_id ||
         data.filters.favorites_only ||
         data.filters.favorites_first ||
+        data.filters.required_for_me ||
         data.filters.archived
     )
   );
 
   // "Favorites first" only reorders; these are the filters that can hide SOPs
   let isFiltered = $derived(
-    Boolean(data.filters.q || data.filters.tag_id || data.filters.favorites_only)
+    Boolean(data.filters.q || data.filters.tag_id || data.filters.favorites_only || data.filters.required_for_me)
   );
   let isNarrowed = $derived(isFiltered || showArchived);
   // Nothing in use, but archived SOPs exist: keep the toolbar so they can be reached
@@ -131,7 +140,10 @@
   let isLibraryEmpty = $derived(data.total === 0 && !isNarrowed && !isAllArchived);
   let isArchiveEmpty = $derived(showArchived && !isFiltered);
   let isFavoritesEmpty = $derived(
-    data.filters.favorites_only && !data.filters.q && !data.filters.tag_id
+    data.filters.favorites_only && !data.filters.required_for_me && !data.filters.q && !data.filters.tag_id
+  );
+  let isRequiredEmpty = $derived(
+    data.filters.required_for_me && !data.filters.favorites_only && !data.filters.q && !data.filters.tag_id
   );
 
   let tagOptions = $derived(data.tags.map((t) => ({ value: t.id, label: t.title })));
@@ -217,6 +229,20 @@
       />
     {/if}
 
+    {#if canSign && !showArchived}
+      <!-- Narrows the list to what the reader must sign; it never hides SOPs from them -->
+      <button
+        type="button"
+        class="btn btn-sm w-full sm:btn-md sm:w-auto {data.filters.required_for_me ? 'btn-active' : ''}"
+        aria-pressed={data.filters.required_for_me}
+        title={m.sops_required_for_me_title()}
+        onclick={() => setRequiredForMe(!data.filters.required_for_me)}
+      >
+        <ClipboardCheckIcon class="size-4" />
+        {m.sops_required_for_me()}
+      </button>
+    {/if}
+
     <div class="join w-full sm:w-auto" role="group" aria-label={m.sops_archive_view_aria()}>
       {#each [false, true] as archived (archived)}
         <button
@@ -300,6 +326,18 @@
     >
       {#snippet actions()}
         <button type="button" class="btn" onclick={() => setArchived(false)}>
+          {m.common_all_sops()}
+        </button>
+      {/snippet}
+    </EmptyState>
+  {:else if isRequiredEmpty}
+    <EmptyState
+      icon={ClipboardCheckIcon}
+      title={m.sops_empty_required_title()}
+      description={m.sops_empty_required_body()}
+    >
+      {#snippet actions()}
+        <button type="button" class="btn" onclick={() => setRequiredForMe(false)}>
           {m.common_all_sops()}
         </button>
       {/snippet}

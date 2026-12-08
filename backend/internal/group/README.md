@@ -18,6 +18,9 @@ Callers load a `Duties` snapshot once (`Service.Duties`) and ask it about many S
 | `sop.Service.TrainingCoverage` | required readers who signed and did not, and who signed without owing it |
 | `sop.Service.GetSignatureStatusByUser` | `required` on each of a user's rows (dashboard count, profile) |
 | `api.NotifyDirectory.RequiredReaders` | who the `sop_published` email goes to (`notify`) |
+| `sop` list query, through `OwedCondition` | the SOP list's **Required for me** filter (`required_for_me=true`) |
+
+`OwedCondition(sopIDColumn, user)` is the same rule as an SQL condition, for queries over many SOPs. `TestOwedCondition_AgreesWithOwes` checks the two agree for every person and SOP; change both together.
 
 Reminders, when they come, must ask it too, not add another rule.
 

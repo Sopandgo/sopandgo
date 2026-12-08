@@ -79,6 +79,19 @@ func (d *Duties) Owes(sopID string, u auth.User) bool {
 	return false
 }
 
+// OwedCondition is Owes as an SQL condition, for queries that filter many SOPs
+// at once (the SOP list's "Required for me"). sopIDColumn names the column
+// holding the SOP id, such as "s.id". Keep it in step with Owes:
+// TestOwedCondition_AgreesWithOwes checks that they agree.
+func OwedCondition(sopIDColumn string, u auth.User) (string, []any) {
+	if !CanSign(u) {
+		return "0", nil
+	}
+	return `(NOT EXISTS (SELECT 1 FROM sop_groups sg WHERE sg.sop_id = ` + sopIDColumn + `)
+		OR EXISTS (SELECT 1 FROM sop_groups sg JOIN group_members gm ON gm.group_id = sg.group_id
+			WHERE sg.sop_id = ` + sopIDColumn + ` AND gm.user_id = ?))`, []any{u.ID}
+}
+
 // RequiredReaders returns the users in users who owe a reader signature on
 // sopID, in the order given.
 func (d *Duties) RequiredReaders(sopID string, users []auth.User) []auth.User {

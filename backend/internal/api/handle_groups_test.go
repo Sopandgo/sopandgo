@@ -343,3 +343,57 @@ func TestGroupsAPI_EveryoneSeesTheirOwnGroups(t *testing.T) {
 		t.Errorf("auditor groups = %v, want none", got)
 	}
 }
+
+func (g *groupLab) listTitles(c *adminClient, query string) []string {
+	g.t.Helper()
+	rec := c.do(http.MethodGet, "/api/sops"+query, nil)
+	if rec.Code != http.StatusOK {
+		g.t.Fatalf("list SOPs%s: %d %s", query, rec.Code, rec.Body.String())
+	}
+	body := decode[struct {
+		SOPs []struct {
+			Title string `json:"title"`
+		} `json:"sops"`
+		Total int `json:"total"`
+	}](g.t, rec)
+	titles := make([]string, 0, len(body.SOPs))
+	for _, s := range body.SOPs {
+		titles = append(titles, s.Title)
+	}
+	if body.Total != len(titles) {
+		g.t.Fatalf("list SOPs%s: total %d, rows %d", query, body.Total, len(titles))
+	}
+	slices.Sort(titles)
+	return titles
+}
+
+func TestGroupsAPI_RequiredForMeListsThePublishedSOPsTheUserOwes(t *testing.T) {
+	g := newGroupLab(t)
+	spill, v := g.draft("Chemical Spill Response")
+	g.promote(spill, v)
+	g.approve(spill, v)
+	g.draft("Glycerol Stock Preparation") // never published: no one owes it yet
+
+	owners := g.createGroup("Equipment owners")
+	g.addMember(owners.ID, "lab-approver")
+	g.addMember(owners.ID, "lab-auditor")
+	if code := g.setSOPGroups(g.admin, g.sopID, owners.ID); code != http.StatusOK {
+		t.Fatalf("set SOP groups: %d", code)
+	}
+
+	const required = "?required_for_me=true"
+	if got, want := g.listTitles(g.reader, required), []string{"Chemical Spill Response"}; !slices.Equal(got, want) {
+		t.Errorf("reader outside the group: %v, want %v", got, want)
+	}
+	if got, want := g.listTitles(g.approver, required), []string{"Autoclave Operation", "Chemical Spill Response"}; !slices.Equal(got, want) {
+		t.Errorf("group member: %v, want %v", got, want)
+	}
+	if got := g.listTitles(g.auditor, required); len(got) != 0 {
+		t.Errorf("auditor, though a member, owes nothing: %v", got)
+	}
+
+	// The filter narrows the list; without it everyone still sees every SOP.
+	if got := g.listTitles(g.reader, ""); len(got) != 3 {
+		t.Errorf("reader without the filter: %v, want all three SOPs", got)
+	}
+}

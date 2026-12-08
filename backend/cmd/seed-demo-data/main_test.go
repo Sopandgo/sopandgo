@@ -152,7 +152,7 @@ func TestSeedShippedDemoData(t *testing.T) {
 		}
 	}
 
-	sops, total, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	sops, total, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs: %v", err)
 	}
@@ -222,6 +222,22 @@ func TestSeedShippedDemoData(t *testing.T) {
 	}
 	if len(optional) != 1 || !optional["Pipette Performance Check (Demo)"] {
 		t.Errorf("researcher may sign = %v, want only the pipette check", optional)
+	}
+
+	// "Required for me" in the library: the published SOPs the researcher owes,
+	// signed or not (docs/ops/evaluating.md names them).
+	requiredList, _, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, researcher, sop.ArchiveFilterActive)
+	if err != nil {
+		t.Fatalf("ListSOPs required: %v", err)
+	}
+	var requiredTitles []string
+	for _, item := range requiredList {
+		requiredTitles = append(requiredTitles, item.Title)
+	}
+	slices.Sort(requiredTitles)
+	wantRequired := []string{"Agarose Gel Electrophoresis (Demo)", "Chemical Spill Response (Demo)", "Lab Waste Segregation (Demo)"}
+	if !slices.Equal(requiredTitles, wantRequired) {
+		t.Errorf("researcher required for me = %v, want %v", requiredTitles, wantRequired)
 	}
 
 	// The QA officer is an equipment owner, not on the bench: the bench SOPs
@@ -324,7 +340,7 @@ func TestSeedShippedDemoData(t *testing.T) {
 	if err := seed(dataDir, sopsRoot, false); err != nil {
 		t.Fatalf("second seed: %v", err)
 	}
-	_, total, err = sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	_, total, err = sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs after second seed: %v", err)
 	}
@@ -353,7 +369,7 @@ func openSeeded(t *testing.T, dataDir string) (*auth.Service, *sop.Service) {
 func countSOPs(t *testing.T, dataDir string) int {
 	t.Helper()
 	_, sopService := openSeeded(t, dataDir)
-	_, total, err := sopService.ListSOPs("", 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	_, total, err := sopService.ListSOPs("", 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs: %v", err)
 	}

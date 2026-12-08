@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
 )
 
 func (s *Service) RegisterSOP(
@@ -54,9 +55,10 @@ func (s *Service) ListSOPs(
 	tagID string,
 	searchQuery string,
 	favoritesOnly, favoritesFirst bool,
+	requiredFor *auth.User,
 	archived ArchiveFilter,
 ) ([]SOPListItem, int, error) {
-	return listSOPsRecord(s.db, actorUserID, limit, offset, tagID, searchQuery, favoritesOnly, favoritesFirst, archived)
+	return listSOPsRecord(s.db, actorUserID, limit, offset, tagID, searchQuery, favoritesOnly, favoritesFirst, requiredFor, archived)
 }
 
 func (s *Service) GetSOPByIDWithTags(id string, viewerUserID string) (*SOPWithTags, error) {

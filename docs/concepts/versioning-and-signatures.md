@@ -160,7 +160,9 @@ Groups belong to the SOP itself, not to a version. Approvers and admins set them
 
 Admins create groups and choose members under **Admin → Groups**, or from a person's row under **Admin → Users**. Membership changes apply at once: someone who joins owes the group's published SOPs straight away, and someone who leaves owes nothing more. Signatures they already gave stay. A group that an SOP in use still has cannot be deleted; archived SOPs lose it, and the audit event names them.
 
-`group.RequiredReaders` in `backend/internal/group` is the only code that decides this. Signature coverage, each person's signature status and the publish email all ask it.
+`group.Duties.Owes` in `backend/internal/group` is the only code that decides this. Signature coverage, each person's signature status, the publish email and the SOP list's filter all ask it; the filter uses `group.OwedCondition`, its SQL form, which a test keeps in step with it.
+
+**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to the SOPs in use, with a published version, that the signed-in person owes. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
 
 ## Tracking signature status
 
