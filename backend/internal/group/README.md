@@ -20,6 +20,8 @@ Callers load a `Duties` snapshot once (`Service.Duties`) and ask it about many S
 | `api.NotifyDirectory.RequiredReaders` | who the `sop_published` email goes to (`notify`) |
 | `sop` list query, through `OwedCondition` | the SOP list's **Required for me** filter (`required_for_me=true`) |
 
+`Service.Signers(users)` (`GET /api/groups/signers`) lists who can sign overall and per group, so the SOP page can count the people a choice of groups reaches before it is saved: everyone for no groups, else each member of the chosen groups once.
+
 `OwedCondition(sopIDColumn, user)` is the same rule as an SQL condition, for queries over many SOPs. `TestOwedCondition_AgreesWithOwes` checks the two agree for every person and SOP; change both together.
 
 Reminders, when they come, must ask it too, not add another rule.

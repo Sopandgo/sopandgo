@@ -48,6 +48,15 @@
 
     let userById = $derived(new Map((data.users ?? []).map((u) => [u.id, u])));
 
+    // Removing the last person who can sign leaves the group's SOPs owed by no one: ask first
+    let sopsInUse = $derived(sops.filter((s) => !s.archived).length);
+    let signerCount = $derived(members.filter((mb) => mb.can_sign).length);
+    function isLastSigner(member: { can_sign: boolean }) {
+        return member.can_sign && signerCount === 1 && sopsInUse > 0;
+    }
+    let confirmRemove = $state<{ user_id: string; display_name: string } | null>(null);
+    let removing = $state(false);
+
     let saving = $state(false);
     let confirmDelete = $state(false);
     let deleting = $state(false);
@@ -132,16 +141,28 @@
                             </span>
                         {/if}
                         <DemoLocked locked={page.data.demo}>
-                            <form method="POST" action="?/remove_member" use:enhance>
-                                <input type="hidden" name="user_id" value={member.user_id} />
+                            {#if isLastSigner(member)}
                                 <button
+                                    type="button"
                                     class="btn btn-square btn-ghost btn-sm"
                                     aria-label={m.group_remove_member({ name: member.display_name })}
                                     title={m.group_remove_member({ name: member.display_name })}
+                                    onclick={() => (confirmRemove = member)}
                                 >
                                     <XIcon class="size-4" aria-hidden="true" />
                                 </button>
-                            </form>
+                            {:else}
+                                <form method="POST" action="?/remove_member" use:enhance>
+                                    <input type="hidden" name="user_id" value={member.user_id} />
+                                    <button
+                                        class="btn btn-square btn-ghost btn-sm"
+                                        aria-label={m.group_remove_member({ name: member.display_name })}
+                                        title={m.group_remove_member({ name: member.display_name })}
+                                    >
+                                        <XIcon class="size-4" aria-hidden="true" />
+                                    </button>
+                                </form>
+                            {/if}
                         </DemoLocked>
                     {/snippet}
                 </ListRow>
@@ -150,6 +171,40 @@
             {/each}
         </ul>
     </Card>
+
+    <form
+        method="POST"
+        action="?/remove_member"
+        use:enhance={() => {
+            removing = true;
+            return async ({ update }) => {
+                await update();
+                removing = false;
+                confirmRemove = null;
+            };
+        }}
+    >
+        <input type="hidden" name="user_id" value={confirmRemove?.user_id ?? ''} />
+        <ConfirmDialog
+            title={m.group_remove_last_signer_title({ name: confirmRemove?.display_name ?? '' })}
+            bind:open={() => confirmRemove !== null, (open) => { if (!open) confirmRemove = null; }}
+            busy={removing}
+        >
+            <Alert
+                type="warning"
+                message={m.group_remove_last_signer_body({
+                    name: confirmRemove?.display_name ?? '',
+                    count: String(sopsInUse)
+                })}
+            />
+            {#snippet confirm()}
+                <button class="btn btn-error" disabled={removing}>
+                    {#if removing}<span class="loading loading-spinner loading-xs"></span>{/if}
+                    {m.group_remove_last_signer_confirm()}
+                </button>
+            {/snippet}
+        </ConfirmDialog>
+    </form>
 
     <Card title={m.group_sops_title({ count: String(sops.length) })} description={m.group_sops_body()}>
         <ul class="list">

@@ -16,11 +16,18 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
   const signsOff = SIGN_OFF_ROLES.includes(locals.user?.role ?? '');
 
   try {
-    const [versions, assets, allTags, allGroups] = await Promise.all([
+    const [versions, assets, allTags, allGroups, signers] = await Promise.all([
       locals.api.sops.listVersions(sop.id),
       locals.api.assets.list(sop.id),
       locals.api.tags.list(),
-      signsOff ? locals.api.groups.list() : Promise.resolve([])
+      signsOff ? locals.api.groups.list() : Promise.resolve([]),
+      // How many people each choice of groups reaches; without it the picker just leaves the count out
+      signsOff
+        ? locals.api.groups.signers().catch((err) => {
+            console.error('Group signers load error:', err);
+            return null;
+          })
+        : Promise.resolve(null)
     ]);
     // A failed coverage request shows its own message; the page still loads.
     const coverage = signsOff
@@ -33,7 +40,7 @@ export const load: PageServerLoad = async ({ locals, parent }) => {
           })
       : undefined;
 
-    return { sop, versions, assets, allTags, allGroups, coverage };
+    return { sop, versions, assets, allTags, allGroups, signers, coverage };
   } catch (err) {
     console.error('SOP Page Load Error:', err);
     throw error(500, 'Could not load SOP page data');

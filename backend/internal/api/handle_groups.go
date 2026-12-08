@@ -55,6 +55,22 @@ func (s *Server) handleListGroups(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, groups)
 }
 
+// GET /api/groups/signers: who can sign, overall and per group, so the SOP
+// page's group picker can say how many people will owe the SOP.
+func (s *Server) handleGroupSigners(w http.ResponseWriter, r *http.Request) {
+	users, err := s.authService.ListUsers()
+	if err != nil {
+		writeGroupError(w, err, "failed to list signers")
+		return
+	}
+	signers, err := s.groupService.Signers(users)
+	if err != nil {
+		writeGroupError(w, err, "failed to list signers")
+		return
+	}
+	writeJSON(w, http.StatusOK, signers)
+}
+
 // GET /api/auth/me/groups: the groups the signed-in user is in.
 func (s *Server) handleGetMyGroups(w http.ResponseWriter, r *http.Request) {
 	groups, err := s.groupService.GroupsOfUser(GetUserID(r.Context()))

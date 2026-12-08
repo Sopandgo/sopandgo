@@ -22,6 +22,7 @@
   import { enhance } from '$app/forms';
   import * as m from '#lib/paraglide/messages.js';
   import { getLocale } from '#lib/paraglide/runtime.js';
+  import { owedCount } from '#lib/groupSigners.js';
 
   let { data, form } = $props();
 
@@ -192,6 +193,7 @@
     groups={data.sop.groups ?? []}
     allGroups={data.allGroups ?? []}
     canEdit={canArchive}
+    signers={data.signers}
     {form}
   />
 
@@ -315,6 +317,12 @@
       <div class="card-body gap-2">
         <p class="text-sm text-base-content/70">{m.sop_unarchive_groups()}</p>
         <GroupChips groups={data.sop.groups ?? []} />
+        {#if data.signers}
+          <!-- An SOP whose only group was deleted comes back owed by every reader -->
+          <p class="text-sm text-base-content/70">
+            {m.sop_groups_owed_count({ count: String(owedCount((data.sop.groups ?? []).map((g) => g.id), data.signers)) })}
+          </p>
+        {/if}
         {#if unarchiveFailed && form?.message}
           <Alert type="error" message={form.message} />
         {/if}

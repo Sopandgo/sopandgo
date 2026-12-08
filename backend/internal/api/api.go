@@ -224,8 +224,12 @@ func (s *Server) registerRoutes() {
 
 	// groups: who owes a reader signature (internal/group). Admins manage
 	// groups and members; approvers set an SOP's groups, as they archive it.
-	// Group names are not secret, member lists are.
+	// Group names are not secret, member lists are; approvers see who in each
+	// group can sign, to preview who an SOP's groups will reach.
 	s.handle("GET /api/groups", protected(s.handleListGroups))
+	s.handle("GET /api/groups/signers", protected(
+		s.requireScope(auth.ScopeSOPSignApprover, s.handleGroupSigners)),
+	)
 	s.handle("POST /api/groups", protected(
 		s.requireScope(auth.ScopeAdminTools, s.handleCreateGroup)),
 	)

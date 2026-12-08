@@ -397,3 +397,44 @@ func TestGroupsAPI_RequiredForMeListsThePublishedSOPsTheUserOwes(t *testing.T) {
 		t.Errorf("reader without the filter: %v, want all three SOPs", got)
 	}
 }
+
+func TestGroupsAPI_SignersTellApproversWhoWouldOwe(t *testing.T) {
+	g := newGroupLab(t)
+	owners := g.createGroup("Equipment owners")
+	g.addMember(owners.ID, "lab-approver")
+	g.addMember(owners.ID, "lab-auditor") // a member, but auditors never owe
+	empty := g.createGroup("Nobody yet")
+
+	if rec := g.editor.do(http.MethodGet, "/api/groups/signers", nil); rec.Code != http.StatusForbidden {
+		t.Errorf("editor: %d, want 403", rec.Code)
+	}
+
+	rec := g.approver.do(http.MethodGet, "/api/groups/signers", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("approver: %d %s", rec.Code, rec.Body.String())
+	}
+	body := decode[struct {
+		AllReaders int                 `json:"all_readers"`
+		Groups     map[string][]string `json:"groups"`
+	}](t, rec)
+
+	users, err := g.env.AuthService.ListUsers()
+	if err != nil {
+		t.Fatalf("list users: %v", err)
+	}
+	wantAll := 0
+	for _, u := range users {
+		if group.CanSign(u) {
+			wantAll++
+		}
+	}
+	if body.AllReaders != wantAll {
+		t.Errorf("all_readers = %d, want %d", body.AllReaders, wantAll)
+	}
+	if got := body.Groups[owners.ID]; !slices.Equal(got, []string{"lab-approver"}) {
+		t.Errorf("owners signers = %v, want [lab-approver]", got)
+	}
+	if got, ok := body.Groups[empty.ID]; !ok || len(got) != 0 {
+		t.Errorf("empty group = %v (listed %v), want listed with no one", got, ok)
+	}
+}

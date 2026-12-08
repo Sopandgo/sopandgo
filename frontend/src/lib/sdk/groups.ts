@@ -1,6 +1,6 @@
 import type { Client } from './client';
 import { SdkHttpError, sdkHttpErrorFromResponse } from './httpError';
-import type { Group, GroupMember, GroupRef, GroupSOP } from './types';
+import type { Group, GroupMember, GroupRef, GroupSOP, GroupSigners } from './types';
 
 /**
  * Refused delete: SOPs in use still have the group. `sops` lists them.
@@ -23,6 +23,13 @@ export const groups = (client: Client) => ({
     /** Every group with member and SOP counts. Any signed-in user. */
     list: async (): Promise<Group[]> => {
         const res = await client.fetch('/groups');
+        if (!res.ok) throw await sdkHttpErrorFromResponse(res);
+        return await res.json();
+    },
+
+    /** Approvers and admins: who can sign, overall and per group, to preview who an SOP's groups reach. */
+    signers: async (): Promise<GroupSigners> => {
+        const res = await client.fetch('/groups/signers');
         if (!res.ok) throw await sdkHttpErrorFromResponse(res);
         return await res.json();
     },

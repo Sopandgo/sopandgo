@@ -751,3 +751,10 @@ export interface UserSignatureStatus {
     /** The user owes a signature on this SOP; the others they may sign voluntarily. */
     required: boolean;
 }
+/** `GET /api/groups/signers`: who can sign, overall and per group (approvers and admins). */
+export interface GroupSigners {
+    /** Everyone who can sign as a reader: who owes an SOP with no groups. */
+    all_readers: number;
+    /** Each group's members who can sign, by user id. */
+    groups: Record<string, string[]>;
+}

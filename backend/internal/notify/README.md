@@ -44,7 +44,7 @@ The person who caused an event is never emailed about it. Deactivated users and 
 
 ## Outbox
 
-`notification_outbox` keeps one row per delivery. A failed send is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours; after that the row is `dead`. An admin can resend a `dead` or `cancelled` row. Before each try the worker looks the recipient up again, so a user who was deactivated or opted out in the meantime is cancelled, not emailed. A backup restore cancels everything still waiting (`CancelPending`). Rows are kept 90 days.
+`notification_outbox` keeps one row per delivery. A failed send is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours; after that the row is `dead`. An admin can resend a `dead` or `cancelled` row. Before each try the worker looks the recipient up again, so a user who was deactivated or opted out in the meantime is cancelled, not emailed. It does not ask the groups again: someone taken out of an SOP's groups while its `sop_published` email waits for a retry still gets that email. A backup restore cancels everything still waiting (`CancelPending`). Rows are kept 90 days.
 
 Only the final outcome is audited: `notification_sent` or `notification_failed`, with the channel, event, SOP, delivery ID and recipient. An email to a user is keyed by the user's ID (entity `user`), like every other email; anything else is keyed by its channel. The ops address is recorded as `ops_address`, never as the address. Each row is claimed before it is sent, so the server's worker and `recover-admin` draining the same database never send it twice.
 

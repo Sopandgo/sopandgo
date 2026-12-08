@@ -2,6 +2,7 @@ package group
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
 )
@@ -128,4 +129,46 @@ func (s *Service) RequiredReaders(sopID string, users []auth.User) ([]auth.User,
 		return nil, err
 	}
 	return d.RequiredReaders(sopID, users), nil
+}
+
+// Signers says who could owe a signature, so a picker can show how many
+// people an SOP's groups will reach before they are saved: AllReaders for an
+// SOP with no groups, else the union of the chosen groups' entries.
+type Signers struct {
+	// AllReaders counts everyone who can sign as a reader.
+	AllReaders int `json:"all_readers"`
+	// Groups maps every group to the ids of its members who can sign
+	// (sorted; empty for a group no one in it can sign for).
+	Groups map[string][]string `json:"groups"`
+}
+
+// Signers applies CanSign to users and to each group's members.
+func (s *Service) Signers(users []auth.User) (Signers, error) {
+	groups, err := s.List()
+	if err != nil {
+		return Signers{}, err
+	}
+	d, err := s.Duties()
+	if err != nil {
+		return Signers{}, err
+	}
+	out := Signers{Groups: make(map[string][]string, len(groups))}
+	for _, g := range groups {
+		out.Groups[g.ID] = []string{}
+	}
+	for _, u := range users {
+		if !CanSign(u) {
+			continue
+		}
+		out.AllReaders++
+		for groupID, members := range d.members {
+			if members[u.ID] {
+				out.Groups[groupID] = append(out.Groups[groupID], u.ID)
+			}
+		}
+	}
+	for _, ids := range out.Groups {
+		slices.Sort(ids)
+	}
+	return out, nil
 }

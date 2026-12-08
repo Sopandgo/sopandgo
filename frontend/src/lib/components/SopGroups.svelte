@@ -6,7 +6,8 @@
 	import Card from './Card.svelte';
 	import DemoLocked from './DemoLocked.svelte';
 	import GroupChips from './GroupChips.svelte';
-	import type { Group, GroupRef } from '#lib/sdk/types.js';
+	import type { Group, GroupRef, GroupSigners } from '#lib/sdk/types.js';
+	import { owedCount } from '#lib/groupSigners.js';
 	import * as m from '#lib/paraglide/messages.js';
 
 	/*
@@ -19,15 +20,22 @@
 		/** Every group, for the picker; empty when none exist. */
 		allGroups?: Group[];
 		canEdit?: boolean;
+		/** Who can sign, per group: lets the card say how many people owe the SOP. */
+		signers?: GroupSigners | null;
 		form?: { action?: string; message?: string; saved?: boolean } | null;
 	}
 
-	let { groups, allGroups = [], canEdit = false, form = null }: Props = $props();
+	let { groups, allGroups = [], canEdit = false, signers = null, form = null }: Props = $props();
 
 	const uid = $props.id();
 	let editing = $state(false);
 	let saving = $state(false);
 	let selected = $state<string[]>([]);
+
+	// Before saving, say how many people the ticked groups reach, and warn when
+	// that is no one: an SOP whose groups have no one who can sign is owed by no one.
+	const savedCount = $derived(signers ? owedCount(groups.map((g) => g.id), signers) : null);
+	const pickedCount = $derived(signers ? owedCount(selected, signers) : null);
 
 	const failed = $derived(form?.action === 'set_groups' && !!form.message);
 	const saved = $derived(form?.action === 'set_groups' && !!form.saved);
@@ -56,6 +64,12 @@
 	<div class="card-body gap-4">
 		{#if !editing}
 			<GroupChips {groups} />
+			{#if savedCount !== null}
+				<p class="text-sm text-base-content/70">{m.sop_groups_owed_count({ count: String(savedCount) })}</p>
+				{#if savedCount === 0}
+					<Alert type="warning" compact message={m.sop_groups_owed_none()} />
+				{/if}
+			{/if}
 			{#if saved}
 				<Alert type="success" compact message={m.sop_groups_saved()} />
 			{/if}
@@ -118,6 +132,14 @@
 							</label>
 						{/each}
 					</fieldset>
+					{#if pickedCount !== null}
+						<p class="text-sm font-medium" aria-live="polite">
+							{m.sop_groups_owed_count({ count: String(pickedCount) })}
+						</p>
+						{#if pickedCount === 0}
+							<Alert type="warning" compact message={m.sop_groups_owed_none()} />
+						{/if}
+					{/if}
 				{/if}
 
 				<div class="flex justify-end gap-2">
