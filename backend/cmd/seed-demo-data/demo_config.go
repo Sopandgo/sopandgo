@@ -11,6 +11,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/api"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
@@ -33,11 +34,12 @@ var demoFormerUser = demoUser{"former", "Former Lab Technician", "former@demo.lo
 
 // seedDemoConfig gives a public demo's admin area something to show. It
 // always seeds what needs no SECRET_ENCRYPTION_KEY: notification routing, an
-// ops address, an email a user switched off, and a deactivated user. With the
+// ops address, an email a user switched off, and a deactivated user who stays
+// in a group. With the
 // key it also configures SMTP, Slack and a signed webhook, and records the
 // deliveries the seeded lifecycle would have made. Without the key those stay
 // unconfigured, and the admin pages show the missing-key warnings instead.
-func seedDemoConfig(db *sql.DB, auditLogger *audit.Logger, authService *auth.Service, sopService *sop.Service, userIDs map[string]string, key []byte, origin string) error {
+func seedDemoConfig(db *sql.DB, auditLogger *audit.Logger, authService *auth.Service, sopService *sop.Service, groupService *group.Service, userIDs, groupIDs map[string]string, key []byte, origin string) error {
 	smtpStore := mail.NewSMTPSettingsStore(db, key)
 	settings := notify.NewSettingsStore(db, key)
 	n := notify.NewService(settings, auditLogger)
@@ -74,6 +76,10 @@ func seedDemoConfig(db *sql.DB, auditLogger *audit.Logger, authService *auth.Ser
 	if err := authService.SetUserActiveStatus(formerID, false, nil); err != nil {
 		return fmt.Errorf("deactivate the former user: %w", err)
 	}
+	// They keep their bench membership but owe nothing while deactivated.
+	if err := groupService.AddMember(groupIDs[demoBenchGroup], formerID, nil); err != nil {
+		return fmt.Errorf("add the former user to the bench: %w", err)
+	}
 
 	if len(key) == 0 {
 		log.Println("SECRET_ENCRYPTION_KEY not set: the demo shows email and integrations unconfigured")
@@ -104,7 +110,7 @@ func seedDemoConfig(db *sql.DB, auditLogger *audit.Logger, authService *auth.Ser
 	if err != nil {
 		return fmt.Errorf("mail service: %w", err)
 	}
-	api.WireNotify(n, authService, mailService, smtpStore, origin)
+	api.WireNotify(n, authService, groupService, mailService, smtpStore, origin)
 	return recordLifecycleHistory(db, n, authService, sopService, origin)
 }
 

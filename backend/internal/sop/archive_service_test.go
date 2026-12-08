@@ -193,7 +193,7 @@ func TestService_ArchivedSOPLeavesListsAndSignatures(t *testing.T) {
 		return out
 	}
 
-	active, total, err := env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, sop.ArchiveFilterActive)
+	active, total, err := env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("list active: %v", err)
 	}
@@ -201,23 +201,23 @@ func TestService_ArchivedSOPLeavesListsAndSignatures(t *testing.T) {
 		t.Fatalf("active list: total %d, ids %v", total, ids(active))
 	}
 
-	only, total, _ := env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, sop.ArchiveFilterOnly)
+	only, total, _ := env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, nil, sop.ArchiveFilterOnly)
 	if total != 1 || len(only) != 1 || only[0].ID != archivedID || only[0].ArchivedAt == nil {
 		t.Fatalf("archived list: total %d, ids %v", total, ids(only))
 	}
 
-	_, total, _ = env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, sop.ArchiveFilterAll)
+	_, total, _ = env.SOPService.ListSOPs(readerID, 50, 0, "", "", false, false, nil, sop.ArchiveFilterAll)
 	if total != 2 {
 		t.Fatalf("all list: total %d", total)
 	}
 
 	// The dashboard's favorites use the default (active) list
-	favs, total, _ := env.SOPService.ListSOPs(readerID, 50, 0, "", "", true, false, sop.ArchiveFilterActive)
+	favs, total, _ := env.SOPService.ListSOPs(readerID, 50, 0, "", "", true, false, nil, sop.ArchiveFilterActive)
 	if total != 0 || len(favs) != 0 {
 		t.Fatalf("archived favorite still listed: %v", ids(favs))
 	}
 
-	statuses, err := env.SOPService.GetSignatureStatusByUser(readerID)
+	statuses, err := env.SOPService.GetSignatureStatusByUser(userByID(t, env, readerID))
 	if err != nil {
 		t.Fatalf("signature status: %v", err)
 	}

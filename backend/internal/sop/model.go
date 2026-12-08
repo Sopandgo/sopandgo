@@ -6,6 +6,7 @@ import (
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 )
 
 const (
@@ -78,6 +79,8 @@ type SOPWithTags struct {
 	// Both are read from the version states each time, never stored on the SOP.
 	PublishedVersion   *int    `json:"published_version"`
 	PublishedVersionID *string `json:"published_version_id"`
+	// Groups decide who owes a signature; none means every reader does.
+	Groups []group.Ref `json:"groups"`
 }
 
 type SOPListItem struct {
@@ -259,14 +262,23 @@ type TrainingMember struct {
 	SignedAt    *string `json:"signed_at,omitempty"`
 }
 
+// SOPTrainingCoverage is who owes a reader signature on an SOP's published
+// version, and who has given one.
 type SOPTrainingCoverage struct {
-	SOPID        string           `json:"sop_id"`
-	Title        string           `json:"title"`
-	HasPublished bool             `json:"has_published"`
-	VersionID    string           `json:"version_id,omitempty"`
-	Version      int              `json:"version,omitempty"`
-	Signed       []TrainingMember `json:"signed"`
-	Unsigned     []TrainingMember `json:"unsigned"`
+	SOPID        string `json:"sop_id"`
+	Title        string `json:"title"`
+	HasPublished bool   `json:"has_published"`
+	VersionID    string `json:"version_id,omitempty"`
+	Version      int    `json:"version,omitempty"`
+	// Groups are the SOP's groups; none means every reader owes a signature.
+	Groups []group.Ref `json:"groups"`
+	// NoOneRequired: the SOP has groups, but none of their members can sign.
+	NoOneRequired bool `json:"no_one_required"`
+	// Signed and Unsigned list the required readers only.
+	Signed   []TrainingMember `json:"signed"`
+	Unsigned []TrainingMember `json:"unsigned"`
+	// SignedNotRequired lists readers who signed without owing it.
+	SignedNotRequired []TrainingMember `json:"signed_not_required"`
 }
 
 type UserSignatureStatus struct {
@@ -277,4 +289,7 @@ type UserSignatureStatus struct {
 	HasSignedLatest    bool    `json:"has_signed_latest"`
 	SignedOlderVersion bool    `json:"signed_older_version"`
 	LastSignDate       *string `json:"last_sign_date,omitempty"` // Pointer to handle nulls
+	// Required: the user owes a signature on this SOP (see group.Duties).
+	// The other rows are SOPs they may sign voluntarily.
+	Required bool `json:"required"`
 }

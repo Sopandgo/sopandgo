@@ -33,13 +33,13 @@ It follows a **Service Layer Pattern** (`sop.Service`) for data consistency, ato
 | **`sop_service.go`** | SOP containers; list rows carry tags, favorite state, the latest version (id, number, state, date) and the published version number; the detail adds the published version's id. Both are derived from the version states on read, not stored | `RegisterSOP`, `ListSOPs`, `GetSOPByIDWithTags` |
 | **`lifecycle.go`** | The lifecycle module, private to the package. One table lists every allowed transition (new version → draft, draft → rc, rc → rejected, rc → published, reader acknowledgment on published) with its side effects. `runTransition` is the only code that opens a transaction for a lifecycle change: it loads the version, refuses an archived SOP, checks the table, writes the state row, acknowledgment and audit events, commits, then generates the PDF. The actor is required | `runTransition` (private) |
 | **`version_service.go`** | Drafts and content I/O, and the version operations, each a request for a transition; a rejection stores its reason on the state row and in the audit event, and the summary returns it | `RegisterSOPVersion`, `PromoteSOPVersion`, `ApproveSOPVersion`, `RejectSOPVersion`, summaries, integrity |
-| **`acknowledgment_service.go`** | Reader sign-off on published versions (a transition request), and signature status | `AddAcknowledgment`, `GetSignatureStatusByUser` |
+| **`acknowledgment_service.go`** | Reader sign-off on published versions (a transition request), and signature status. Each status row says whether the user owes a signature (`Required`, from `group.Duties`) | `AddAcknowledgment`, `GetSignatureStatusByUser` |
 | **`asset_service.go`** | Binary uploads | `AddAsset`, `GetAssetPath`, `VerifyAssetIntegrity` |
 | **`favorite_service.go`** | Per-user bookmarks | `FavoriteSOP`, `UnfavoriteSOP` |
 | **`tag_service.go`** | Global tags + attach/detach | `CreateTag`, `AttachTagToSOP`, `SetTagStatus` |
 | **`pdf_artifact_service.go`** | Gotenberg PDF artifacts, generated after the lifecycle commit; failures are logged and left to the backfill, never returned to the caller | `GetVersionPDFArtifactPath`, `BackfillPDFArtifactsForGenerator` |
 | **`diff.go` / `publish_activity.go`** | Line diffs and recent publishes | `DiffSOPVersion`, `ListRecentPublishes` |
-| **`training.go`** | Reader-signature coverage | `TrainingCoverage` |
+| **`training.go`** | Reader-signature coverage. Who owes a signature comes from `group.Duties` (`backend/internal/group`), the same rule as signature status and the publish email; readers who signed without owing it are listed in `SignedNotRequired` | `TrainingCoverage` |
 | **`integrity_service.go`** | System-wide scan | `RunSystemIntegrityCheck` |
 | **`validate.go`** | Markdown asset references | `ValidateSOPContentAssets` |
 | **`store.go` / `tag_store.go`** | Raw SQL | private `*Record` helpers |

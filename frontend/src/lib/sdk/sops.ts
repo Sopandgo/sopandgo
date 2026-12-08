@@ -27,6 +27,8 @@ export const sops = (client: Client) => ({
         q?: string;
         favorites_only?: boolean;
         favorites_first?: boolean;
+        /** Only the published SOPs in use that the caller owes a signature on (their groups decide). */
+        required_for_me?: boolean;
         /** Default: SOPs in use. `only`: archived SOPs. `all`: both. */
         archived?: 'only' | 'all';
     }): Promise<SOPListResponse> => {
@@ -37,6 +39,7 @@ export const sops = (client: Client) => ({
         if (params?.q) query.append('q', params.q);
         if (params?.favorites_only) query.append('favorites_only', 'true');
         if (params?.favorites_first) query.append('favorites_first', 'true');
+        if (params?.required_for_me) query.append('required_for_me', 'true');
         if (params?.archived) query.append('archived', params.archived);
 
         const queryString = query.toString();

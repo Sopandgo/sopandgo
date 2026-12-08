@@ -1,5 +1,6 @@
 {
   "tags": ["Molecular Biology"],
+  "groups": ["Molecular Biology bench"],
   "final_state": "draft",
   "change_summaries": ["First draft"],
   "favorited_by": ["manager"]

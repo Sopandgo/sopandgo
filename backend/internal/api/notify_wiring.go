@@ -7,14 +7,19 @@ import (
 	"strings"
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 )
 
-// NotifyDirectory lists user accounts for notification routing.
-type NotifyDirectory struct{ Auth *auth.Service }
+// NotifyDirectory lists user accounts for notification routing, and asks
+// the group rule who owes a signature on an SOP.
+type NotifyDirectory struct {
+	Auth   *auth.Service
+	Groups *group.Service
+}
 
 // Recipients implements notify.Directory.
 func (d NotifyDirectory) Recipients() ([]notify.Recipient, error) {
@@ -27,6 +32,32 @@ func (d NotifyDirectory) Recipients() ([]notify.Recipient, error) {
 		out = append(out, recipientFromUser(u))
 	}
 	return out, nil
+}
+
+// RequiredReaders implements notify.Directory with the group rule.
+func (d NotifyDirectory) RequiredReaders(sopID string) (map[string]bool, error) {
+	users, err := d.Auth.ListUsers()
+	if err != nil {
+		return nil, err
+	}
+	required, err := d.Groups.RequiredReaders(sopID, users)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]bool, len(required))
+	for _, u := range required {
+		out[u.ID] = true
+	}
+	return out, nil
+}
+
+// GroupsInUse implements notify.Directory.
+func (d NotifyDirectory) GroupsInUse() (bool, error) {
+	duties, err := d.Groups.Duties()
+	if err != nil {
+		return false, err
+	}
+	return duties.AnyGroup(), nil
 }
 
 func recipientFromUser(u auth.User) notify.Recipient {
@@ -66,12 +97,12 @@ func (m NotifyMailer) Available() (bool, error) {
 
 // WireNotify connects the notification service to users, email and this
 // instance's name. api.New calls it; so does the CLI.
-func WireNotify(n *notify.Service, a *auth.Service, m *mail.Service, settings *mail.SMTPSettingsStore, origin string) {
+func WireNotify(n *notify.Service, a *auth.Service, g *group.Service, m *mail.Service, settings *mail.SMTPSettingsStore, origin string) {
 	if n == nil {
 		return
 	}
-	if a != nil {
-		n.SetDirectory(NotifyDirectory{Auth: a})
+	if a != nil && g != nil {
+		n.SetDirectory(NotifyDirectory{Auth: a, Groups: g})
 	}
 	if m != nil && settings != nil {
 		n.SetMailer(NotifyMailer{Mail: m, Settings: settings})

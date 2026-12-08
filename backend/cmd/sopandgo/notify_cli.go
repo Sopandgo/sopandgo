@@ -12,6 +12,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/api"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
@@ -36,7 +37,7 @@ func cliNotifier(store *storage.Storage, auditLogger *audit.Logger, authService 
 	if err != nil {
 		mailService = nil
 	}
-	api.WireNotify(n, authService, mailService, smtpStore, cliOrigin())
+	api.WireNotify(n, authService, group.NewService(store.DB, auditLogger), mailService, smtpStore, cliOrigin())
 	return n
 }
 

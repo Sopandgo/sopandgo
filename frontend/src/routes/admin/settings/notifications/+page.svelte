@@ -180,7 +180,10 @@
                                                 {/if}
                                             </div>
                                             <div class="text-xs text-base-content/70">
-                                                {m.notifications_email_audience({
+                                                <!-- With groups, who a reader email reaches depends on the SOP -->
+                                                {(row.audience_varies
+                                                    ? m.notifications_email_audience_up_to
+                                                    : m.notifications_email_audience)({
                                                     audience: audienceLabel(row.audience),
                                                     count: String(row.audience_count)
                                                 })}

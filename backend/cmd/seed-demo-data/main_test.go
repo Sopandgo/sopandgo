@@ -3,11 +3,13 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
 )
@@ -97,6 +99,7 @@ func TestParseManifestRejectsInvalid(t *testing.T) {
 		{"read draft-only sop", `{"final_state": "draft", "read_by": {"researcher": [1]}}`, 1, "never published"},
 		{"read version zero", `{"read_by": {"researcher": [0]}}`, 1, "never published"},
 		{"unknown favorite", `{"favorited_by": ["admin"]}`, 1, "unknown demo user"},
+		{"unknown group", `{"groups": ["Visiting researchers"]}`, 1, "unknown demo group"},
 	}
 
 	for _, tc := range cases {
@@ -149,7 +152,7 @@ func TestSeedShippedDemoData(t *testing.T) {
 		}
 	}
 
-	sops, total, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	sops, total, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs: %v", err)
 	}
@@ -187,21 +190,26 @@ func TestSeedShippedDemoData(t *testing.T) {
 		}
 	}
 
-	// The researcher's dashboard shows one never-signed SOP and one that
-	// needs re-signing after an update.
-	statuses, err := sopService.GetSignatureStatusByUser(researcher.ID)
+	// Groups decide who owes a signature. The researcher is on the bench, not
+	// an equipment owner: their dashboard shows the spill SOP to re-sign, and
+	// the pipette check only as an SOP they may sign.
+	statuses, err := sopService.GetSignatureStatusByUser(*researcher)
 	if err != nil {
 		t.Fatalf("GetSignatureStatusByUser: %v", err)
 	}
 	pending := map[string]bool{}
+	optional := map[string]bool{}
 	for _, st := range statuses {
-		if !st.HasSignedLatest {
+		switch {
+		case st.HasSignedLatest:
+		case st.Required:
 			pending[st.Title] = st.SignedOlderVersion
+		default:
+			optional[st.Title] = true
 		}
 	}
 	wantPending := map[string]bool{
-		"Pipette Performance Check (Demo)": false,
-		"Chemical Spill Response (Demo)":   true,
+		"Chemical Spill Response (Demo)": true,
 	}
 	if len(pending) != len(wantPending) {
 		t.Errorf("researcher pending = %v, want %v", pending, wantPending)
@@ -210,6 +218,91 @@ func TestSeedShippedDemoData(t *testing.T) {
 		got, ok := pending[title]
 		if !ok || got != signedOlder {
 			t.Errorf("pending[%q] = %v (present %v), want signed older %v", title, got, ok, signedOlder)
+		}
+	}
+	if len(optional) != 1 || !optional["Pipette Performance Check (Demo)"] {
+		t.Errorf("researcher may sign = %v, want only the pipette check", optional)
+	}
+
+	// "Required for me" in the library: the published SOPs the researcher owes,
+	// signed or not (docs/ops/evaluating.md names them).
+	requiredList, _, err := sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, researcher, sop.ArchiveFilterActive)
+	if err != nil {
+		t.Fatalf("ListSOPs required: %v", err)
+	}
+	var requiredTitles []string
+	for _, item := range requiredList {
+		requiredTitles = append(requiredTitles, item.Title)
+	}
+	slices.Sort(requiredTitles)
+	wantRequired := []string{"Agarose Gel Electrophoresis (Demo)", "Chemical Spill Response (Demo)", "Lab Waste Segregation (Demo)"}
+	if !slices.Equal(requiredTitles, wantRequired) {
+		t.Errorf("researcher required for me = %v, want %v", requiredTitles, wantRequired)
+	}
+
+	// The QA officer is an equipment owner, not on the bench: the bench SOPs
+	// are theirs to sign voluntarily, never owed.
+	qa, _, err := authService.GetUserByEmail("qa@demo.local")
+	if err != nil {
+		t.Fatalf("GetUserByEmail qa: %v", err)
+	}
+	qaStatuses, err := sopService.GetSignatureStatusByUser(*qa)
+	if err != nil {
+		t.Fatalf("GetSignatureStatusByUser qa: %v", err)
+	}
+	for _, st := range qaStatuses {
+		if st.Title == "Agarose Gel Electrophoresis (Demo)" && st.Required {
+			t.Errorf("QA officer owes %q, want not required (not on the bench)", st.Title)
+		}
+	}
+
+	groups := group.NewService(store.DB, auditLogger)
+	wantGroups := map[string][]string{
+		"Agarose Gel Electrophoresis (Demo)":          {"Molecular Biology bench"},
+		"Bacterial Glycerol Stock Preparation (Demo)": {"Molecular Biology bench"},
+		"Autoclave Operation (Demo)":                  {"Equipment owners"},
+		"Pipette Performance Check (Demo)":            {"Equipment owners"},
+		"Chemical Spill Response (Demo)":              {},
+		"Lab Waste Segregation (Demo)":                {},
+	}
+	for _, item := range sops {
+		refs, err := groups.GroupsOfSOP(item.ID)
+		if err != nil {
+			t.Fatalf("GroupsOfSOP: %v", err)
+		}
+		names := []string{}
+		for _, r := range refs {
+			names = append(names, r.Name)
+		}
+		if want, ok := wantGroups[item.Title]; !ok || !slices.Equal(names, want) {
+			t.Errorf("%s groups = %v, want %v", item.Title, names, want)
+		}
+	}
+	all, err := groups.List()
+	if err != nil {
+		t.Fatalf("List groups: %v", err)
+	}
+	members := map[string][]string{}
+	for _, g := range all {
+		list, err := groups.Members(g.ID)
+		if err != nil {
+			t.Fatalf("Members: %v", err)
+		}
+		for _, m := range list {
+			members[g.Name] = append(members[g.Name], m.Email)
+		}
+		slices.Sort(members[g.Name])
+	}
+	wantMembers := map[string][]string{
+		"Equipment owners":        {"manager@demo.local", "qa@demo.local"},
+		"Molecular Biology bench": {"manager@demo.local", "researcher@demo.local"},
+	}
+	if len(members) != len(wantMembers) {
+		t.Errorf("groups = %v, want %v", members, wantMembers)
+	}
+	for name, want := range wantMembers {
+		if !slices.Equal(members[name], want) {
+			t.Errorf("%s members = %v, want %v", name, members[name], want)
 		}
 	}
 
@@ -247,7 +340,7 @@ func TestSeedShippedDemoData(t *testing.T) {
 	if err := seed(dataDir, sopsRoot, false); err != nil {
 		t.Fatalf("second seed: %v", err)
 	}
-	_, total, err = sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	_, total, err = sopService.ListSOPs(researcher.ID, 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs after second seed: %v", err)
 	}
@@ -276,7 +369,7 @@ func openSeeded(t *testing.T, dataDir string) (*auth.Service, *sop.Service) {
 func countSOPs(t *testing.T, dataDir string) int {
 	t.Helper()
 	_, sopService := openSeeded(t, dataDir)
-	_, total, err := sopService.ListSOPs("", 100, 0, "", "", false, false, sop.ArchiveFilterActive)
+	_, total, err := sopService.ListSOPs("", 100, 0, "", "", false, false, nil, sop.ArchiveFilterActive)
 	if err != nil {
 		t.Fatalf("ListSOPs: %v", err)
 	}

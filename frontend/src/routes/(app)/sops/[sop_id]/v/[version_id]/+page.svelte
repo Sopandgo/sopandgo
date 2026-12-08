@@ -283,6 +283,7 @@
             form={form}
             status={version.status ?? ""}
             archived={!!archive}
+            groups={data.sop?.groups ?? []}
         />
 
         <ListAcknowledgmentLog items={version.acknowledgments ?? []} limit={5} />

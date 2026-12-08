@@ -14,6 +14,7 @@ import (
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/secrets"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 	"github.com/sopandgo/sopandgo/backend/internal/storage"
@@ -140,6 +141,27 @@ var demoOnlyUsers = []demoUser{
 	{"admin", "Demo Administrator", "admin@demo.local", auth.RoleAdmin},
 }
 
+// demoGroup decides who owes a signature on the SOPs whose sop.json names it.
+type demoGroup struct {
+	name, description string
+	// members are demo user keys.
+	members []string
+}
+
+// demoGroups are created before the SOPs. The safety SOPs name no group, so
+// every reader owes them, as in a lab that never creates one.
+var demoGroups = []demoGroup{
+	{demoBenchGroup, "Everyone who works at the molecular biology bench.", []string{userResearcher, userManager}},
+	{"Equipment owners", "The people who look after the autoclave and the pipettes.", []string{userManager, userQA}},
+}
+
+// demoBenchGroup also gets the deactivated former technician in demo mode.
+const demoBenchGroup = "Molecular Biology bench"
+
+func isDemoGroup(name string) bool {
+	return slices.ContainsFunc(demoGroups, func(g demoGroup) bool { return g.name == name })
+}
+
 // demoManifest is the optional sop.json next to an SOP's version-N.md files.
 // See backend/demo/README.md for the format.
 type demoManifest struct {
@@ -154,6 +176,9 @@ type demoManifest struct {
 	ReadBy map[string][]int `json:"read_by"`
 	// FavoritedBy lists demo user keys that favorite the SOP.
 	FavoritedBy []string `json:"favorited_by"`
+	// Groups names the demo groups whose members owe a signature. None means
+	// every reader does.
+	Groups []string `json:"groups"`
 }
 
 func main() {
@@ -196,6 +221,7 @@ func seed(dataDir, sopsRoot string, demoMode bool) error {
 
 	sopService := sop.NewService(store.DB, auditLogger, dataDir, "1", false, nil)
 	authService := auth.NewService(store.DB, auditLogger, dataDir, nil)
+	groupService := group.NewService(store.DB, auditLogger)
 
 	avatarsDir := filepath.Join(filepath.Dir(sopsRoot), "avatars")
 	users := demoUsers
@@ -212,6 +238,11 @@ func seed(dataDir, sopsRoot string, demoMode bool) error {
 		return fmt.Errorf("failed to create demo users: %w", err)
 	}
 
+	groupIDs, err := ensureDemoGroups(groupService, userIDs)
+	if err != nil {
+		return fmt.Errorf("failed to create demo groups: %w", err)
+	}
+
 	sopFolders, err := os.ReadDir(sopsRoot)
 	if err != nil {
 		return fmt.Errorf("failed to read sops root directory %s: %w", sopsRoot, err)
@@ -226,7 +257,7 @@ func seed(dataDir, sopsRoot string, demoMode bool) error {
 		}
 
 		sopDir := filepath.Join(sopsRoot, f.Name())
-		if err := seedOneSOP(sopService, sopDir, userIDs, tagIDs); err != nil {
+		if err := seedOneSOP(sopService, groupService, sopDir, userIDs, groupIDs, tagIDs); err != nil {
 			log.Printf("ERR: failed seeding %s: %v", f.Name(), err)
 			failures = append(failures, fmt.Errorf("%s: %w", f.Name(), err))
 		}
@@ -234,7 +265,7 @@ func seed(dataDir, sopsRoot string, demoMode bool) error {
 
 	if demoMode {
 		key, _ := secrets.KeyFromEnv()
-		if err := seedDemoConfig(store.DB, auditLogger, authService, sopService, userIDs, key, demoOrigin()); err != nil {
+		if err := seedDemoConfig(store.DB, auditLogger, authService, sopService, groupService, userIDs, groupIDs, key, demoOrigin()); err != nil {
 			failures = append(failures, fmt.Errorf("demo settings: %w", err))
 		}
 	}
@@ -280,6 +311,26 @@ func ensureDemoUsers(authService *auth.Service, avatarsDir string, users []demoU
 		ids[d.key] = id
 	}
 
+	return ids, nil
+}
+
+// ensureDemoGroups creates demoGroups with their members and returns their
+// IDs by name. Groups are an admin's to manage; no demo user is one outside
+// DEMO_MODE, so the audit log shows them as created by the system.
+func ensureDemoGroups(groups *group.Service, userIDs map[string]string) (map[string]string, error) {
+	ids := map[string]string{}
+	for _, d := range demoGroups {
+		g, err := groups.Create(d.name, d.description, nil)
+		if err != nil {
+			return nil, fmt.Errorf("create group %q: %w", d.name, err)
+		}
+		for _, key := range d.members {
+			if err := groups.AddMember(g.ID, userIDs[key], nil); err != nil {
+				return nil, fmt.Errorf("add %s to %q: %w", key, d.name, err)
+			}
+		}
+		ids[d.name] = g.ID
+	}
 	return ids, nil
 }
 
@@ -350,13 +401,21 @@ func parseManifest(b []byte, versionCount int) (demoManifest, error) {
 		}
 	}
 
+	for _, name := range m.Groups {
+		if !isDemoGroup(name) {
+			return demoManifest{}, fmt.Errorf("groups: unknown demo group %q", name)
+		}
+	}
+
 	return m, nil
 }
 
 func seedOneSOP(
 	sopService *sop.Service,
+	groupService *group.Service,
 	sopDir string,
 	userIDs map[string]string,
+	groupIDs map[string]string,
 	tagIDs map[string]string,
 ) error {
 	log.Printf("processing SOP from %s", sopDir)
@@ -393,6 +452,18 @@ func seedOneSOP(
 	sopID, err := sopService.RegisterSOP(title, &editorID)
 	if err != nil {
 		return err
+	}
+
+	// The QA officer sets the groups before the first publish, as an approver
+	// would, so the publish history reaches the right people.
+	if len(manifest.Groups) > 0 {
+		ids := make([]string, 0, len(manifest.Groups))
+		for _, name := range manifest.Groups {
+			ids = append(ids, groupIDs[name])
+		}
+		if err := groupService.SetSOPGroups(sopID, ids, &approverID); err != nil {
+			return fmt.Errorf("failed to set groups: %w", err)
+		}
 	}
 
 	// 3. attach tags, creating each one the first time it is used.

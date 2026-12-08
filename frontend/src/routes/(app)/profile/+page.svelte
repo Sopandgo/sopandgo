@@ -15,7 +15,8 @@
         MailIcon,
         SettingsIcon,
         StampIcon,
-        UserIcon
+        UserIcon,
+        UsersIcon
     } from '@lucide/svelte';
 
     let { data } = $props();
@@ -90,4 +91,19 @@
     </Card>
 
     <ListUserSignatures status={data.signatureStatus || []} />
+
+    {#if data.groups}
+        <Card
+            title={m.profile_groups()}
+            description={data.groups.length ? m.profile_groups_body() : m.profile_groups_none()}
+        >
+            {#if data.groups.length}
+                <ul class="list">
+                    {#each data.groups as group (group.id)}
+                        <ListRow title={group.name} icon={UsersIcon} />
+                    {/each}
+                </ul>
+            {/if}
+        </Card>
+    {/if}
 </div>

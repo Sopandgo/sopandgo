@@ -1,5 +1,6 @@
 {
   "tags": ["Equipment", "Safety"],
+  "groups": ["Equipment owners"],
   "final_state": "rc",
   "change_summaries": [
     "Initial release",

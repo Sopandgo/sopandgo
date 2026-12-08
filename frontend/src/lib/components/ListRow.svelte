@@ -24,7 +24,12 @@
         children?: Snippet;
         /** Inline content after the meta, e.g. tag buttons (mark them `relative z-10`). */
         metaExtra?: Snippet;
-        /** Status badges and small actions at the end of the row. */
+        /**
+         * The row's status badge. On phones it opens the meta line, so a long word
+         * ("release candidate") cannot squeeze the title; from `sm` it sits at the end.
+         */
+        status?: Snippet;
+        /** Small actions (and badges that hide on phones) at the end of the row. */
         trailing?: Snippet;
     }
 
@@ -38,6 +43,7 @@
         leading,
         children,
         metaExtra,
+        status,
         trailing
     }: Props = $props();
 </script>
@@ -62,20 +68,21 @@
             <a
                 {href}
                 aria-label={linkLabel}
-                class="block truncate text-sm font-medium after:absolute after:inset-0 after:rounded-field hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary"
+                class="line-clamp-2 break-words text-sm font-medium sm:line-clamp-1 after:absolute after:inset-0 after:rounded-field hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary"
             >
                 {title}
             </a>
         {:else}
-            <div class="truncate text-sm font-medium">{title}</div>
+            <div class="line-clamp-2 break-words text-sm font-medium sm:line-clamp-1">{title}</div>
         {/if}
 
         {#if children}
             <div class="mt-0.5 text-sm">{@render children()}</div>
         {/if}
 
-        {#if meta || metaExtra}
+        {#if meta || metaExtra || status}
             <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-base-content/70">
+                {#if status}<span class="inline-flex empty:hidden sm:hidden">{@render status()}</span>{/if}
                 {#if typeof meta === 'function'}
                     <span>{@render meta()}</span>
                 {:else if meta}
@@ -86,12 +93,13 @@
         {/if}
     </div>
 
-    {#if trailing}
+    {#if trailing || status}
         <!-- Badges let clicks through to the row link; controls stay clickable. -->
         <div
             class="pointer-events-none relative z-10 flex shrink-0 items-center gap-2 [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_input]:pointer-events-auto"
         >
-            {@render trailing()}
+            {#if status}<span class="hidden empty:hidden sm:inline-flex">{@render status()}</span>{/if}
+            {#if trailing}{@render trailing()}{/if}
         </div>
     {/if}
 

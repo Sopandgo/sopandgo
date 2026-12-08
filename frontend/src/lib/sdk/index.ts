@@ -5,6 +5,7 @@ import { sops } from './sops';
 import { assets } from './assets';
 import { admin } from './admin';
 import { tags } from './tags';
+import { groups } from './groups';
 import { branding } from './branding';
 
 export const createSDK = (event: RequestEvent) => {
@@ -20,6 +21,7 @@ export const createSDK = (event: RequestEvent) => {
         assets: assets(client),
         admin: admin(client),
         tags: tags(client),
+        groups: groups(client),
         branding: branding(client),
     };
 };

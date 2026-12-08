@@ -4,55 +4,57 @@ import (
 	"fmt"
 
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 )
 
-func expectedReaders(users []auth.User) []auth.User {
-	out := make([]auth.User, 0, len(users))
-	for _, user := range users {
-		if !user.IsActive {
-			continue
-		}
-		if auth.HasPermission(user.Role, auth.ScopeSOPSignReader) {
-			out = append(out, user)
-		}
-	}
-	return out
-}
-
-func coverageForPublished(row publishedVersionRow, readers []auth.User, acks map[string]string) SOPTrainingCoverage {
+// coverageForPublished splits the users into required readers who signed and
+// who did not, and the rest who signed anyway. Only active users who can sign
+// appear: a deactivated account's signature stays on record but is not listed.
+func coverageForPublished(row publishedVersionRow, users []auth.User, duties *group.Duties, acks map[string]string) SOPTrainingCoverage {
 	signed := []TrainingMember{}
 	unsigned := []TrainingMember{}
-	for _, user := range readers {
-		if signedAt, ok := acks[user.ID]; ok {
+	voluntary := []TrainingMember{}
+	for _, user := range users {
+		signedAt, hasSigned := acks[user.ID]
+		member := TrainingMember{UserID: user.ID, DisplayName: user.DisplayName}
+		if hasSigned {
 			at := signedAt
-			signed = append(signed, TrainingMember{
-				UserID:      user.ID,
-				DisplayName: user.DisplayName,
-				SignedAt:    &at,
-			})
-			continue
+			member.SignedAt = &at
 		}
-		unsigned = append(unsigned, TrainingMember{
-			UserID:      user.ID,
-			DisplayName: user.DisplayName,
-		})
+		owes := duties.Owes(row.SOPID, user)
+		switch {
+		case owes && hasSigned:
+			signed = append(signed, member)
+		case owes:
+			unsigned = append(unsigned, member)
+		case hasSigned && group.CanSign(user):
+			voluntary = append(voluntary, member)
+		}
 	}
 	return SOPTrainingCoverage{
-		SOPID:        row.SOPID,
-		Title:        row.Title,
-		HasPublished: true,
-		VersionID:    row.VersionID,
-		Version:      row.Version,
-		Signed:       signed,
-		Unsigned:     unsigned,
+		SOPID:             row.SOPID,
+		Title:             row.Title,
+		HasPublished:      true,
+		VersionID:         row.VersionID,
+		Version:           row.Version,
+		Groups:            duties.GroupsOf(row.SOPID),
+		NoOneRequired:     duties.HasGroups(row.SOPID) && len(signed)+len(unsigned) == 0,
+		Signed:            signed,
+		Unsigned:          unsigned,
+		SignedNotRequired: voluntary,
 	}
 }
 
 // TrainingCoverage lists reader-signature gaps for currently published SOPs.
+// Who owes a signature comes from group.Duties, the same rule as each
+// person's signature status and the publish email.
 // sopID empty returns every published SOP. A specific SOP with no published version
 // returns a single row with HasPublished false.
 func (s *Service) TrainingCoverage(sopID string, users []auth.User) ([]SOPTrainingCoverage, error) {
-	readers := expectedReaders(users)
+	duties, err := s.groups.Duties()
+	if err != nil {
+		return nil, err
+	}
 	rows, err := listCurrentlyPublishedVersionsRecord(s.db, sopID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list published versions: %w", err)
@@ -65,11 +67,13 @@ func (s *Service) TrainingCoverage(sopID string, users []auth.User) ([]SOPTraini
 		}
 		title = sopRow.Title
 		return []SOPTrainingCoverage{{
-			SOPID:        sopID,
-			Title:        title,
-			HasPublished: false,
-			Signed:       []TrainingMember{},
-			Unsigned:     []TrainingMember{},
+			SOPID:             sopID,
+			Title:             title,
+			HasPublished:      false,
+			Groups:            duties.GroupsOf(sopID),
+			Signed:            []TrainingMember{},
+			Unsigned:          []TrainingMember{},
+			SignedNotRequired: []TrainingMember{},
 		}}, nil
 	}
 
@@ -84,7 +88,7 @@ func (s *Service) TrainingCoverage(sopID string, users []auth.User) ([]SOPTraini
 
 	out := make([]SOPTrainingCoverage, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, coverageForPublished(row, readers, acks[row.VersionID]))
+		out = append(out, coverageForPublished(row, users, duties, acks[row.VersionID]))
 	}
 	return out, nil
 }

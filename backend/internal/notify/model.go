@@ -61,4 +61,5 @@ const (
 	ReasonNotConfigured = "not_configured" // the channel is not set up
 	ReasonMailOff       = "mail_off"       // no email transport is switched on
 	ReasonNoAuthor      = "no_author"      // the version's author is unknown
+	ReasonNotRequired   = "not_required"   // the SOP's groups leave this reader out
 )

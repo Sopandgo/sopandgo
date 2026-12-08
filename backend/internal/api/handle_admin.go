@@ -10,6 +10,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/anchor"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/i18n"
 	"github.com/sopandgo/sopandgo/backend/internal/mail"
 	"github.com/sopandgo/sopandgo/backend/internal/notify"
@@ -269,9 +270,27 @@ func (s *Server) handleAdminListUsers(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Failed to retrieve users", http.StatusInternalServerError)
 		return
 	}
+	byUser, err := s.groupService.GroupsByUser()
+	if err != nil {
+		http.Error(w, "Failed to retrieve users", http.StatusInternalServerError)
+		return
+	}
+
+	type userWithGroups struct {
+		auth.User
+		Groups []group.Ref `json:"groups"`
+	}
+	out := make([]userWithGroups, 0, len(users))
+	for _, u := range users {
+		groups := byUser[u.ID]
+		if groups == nil {
+			groups = []group.Ref{}
+		}
+		out = append(out, userWithGroups{User: u, Groups: groups})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(users)
+	json.NewEncoder(w).Encode(out)
 }
 
 func (s *Server) handleAdminTriggerPasswordReset(w http.ResponseWriter, r *http.Request) {

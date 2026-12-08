@@ -30,7 +30,7 @@
                     <span class="font-mono" title={version.id}>{version.id.slice(0, 8)}</span>
                     · {new Date(version.created_at).toLocaleDateString(getLocale())}
                 {/snippet}
-                {#snippet trailing()}
+                {#snippet status()}
                     <SopVersionStatusBadge status={version.status} />
                 {/snippet}
             </ListRow>

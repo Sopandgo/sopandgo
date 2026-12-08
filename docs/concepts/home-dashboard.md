@@ -8,11 +8,11 @@ The **home dashboard** (`/dashboard`) is the default landing page after a succes
 
 2. **All SOPs** — The page’s only primary button, in the banner, opens the full SOP library at `/sops` without going through favorites.
 
-3. **Action required** — Lists published SOPs where the user has **not** acknowledged the latest published version, in two groups (same headings, order, and badges as the profile page):
+3. **Action required** — Lists published SOPs the user owes a signature on (`required`; see *Who owes a signature* in `docs/concepts/versioning-and-signatures.md`) where they have **not** acknowledged the latest published version, in two groups (same headings, order, and badges as the profile page):
    - **Out of date — new version published:** the user signed an older published version; a newer one exists. These rows are highlighted.
    - **New — not signed yet:** no acknowledgment on any published version of that SOP.
 
-   Each row links to **`/sops/{sop_id}/v/latest`** so the user lands on the current published content and signing flow. With nothing to sign, the card says so instead of listing rows. Archived SOPs are never listed; nobody signs them.
+   Each row links to **`/sops/{sop_id}/v/latest`** so the user lands on the current published content and signing flow. With nothing to sign, the card says so instead of listing rows. Archived SOPs are never listed; nobody signs them. SOPs the user may sign but does not owe, because their groups leave the user out, are not listed here or counted in the banner; the profile shows them separately.
 
 4. **What’s new in the lab** — Recent currently published versions (`GET /api/activity/publishes`): title, version, change summary (cut to two lines), who published it, and when. Each row opens **`/sops/{sop_id}/v/latest`**.
 
@@ -32,5 +32,5 @@ Detailed field semantics for signature status are described in `docs/concepts/ve
 
 ## Related pages
 
-- **`/profile`** — Account details and the same signature breakdown in a **Training / Signatures** card. Language, appearance, and password change are on **`/profile/settings`**.
+- **`/profile`** — Account details, the user's groups, and the same signature breakdown in a **Training / Signatures** card, plus the SOPs they may sign without owing it. Language, appearance, and password change are on **`/profile/settings`**.
 - **`/sops`** — Browse, search, tag filters, and favorite toggles for the whole library.

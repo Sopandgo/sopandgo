@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
 	"github.com/sopandgo/sopandgo/backend/internal/sop"
 )
@@ -78,8 +79,18 @@ func (s *Server) handleListSOPs(w http.ResponseWriter, r *http.Request) {
 		archived = sop.ArchiveFilterAll
 	}
 
-	// Pass all parameters to the service
-	sops, total, err := s.sopService.ListSOPs(actorID, limit, offset, tagID, searchQuery, favoritesOnly, favoritesFirst, archived)
+	// required_for_me=true keeps the SOPs the caller must sign now (group.Duties.Owes)
+	var requiredFor *auth.User
+	if parseQueryBool(query, "required_for_me") {
+		user, err := s.authService.GetUserByID(actorID)
+		if err != nil {
+			http.Error(w, "Failed to retrieve sops", http.StatusInternalServerError)
+			return
+		}
+		requiredFor = user
+	}
+
+	sops, total, err := s.sopService.ListSOPs(actorID, limit, offset, tagID, searchQuery, favoritesOnly, favoritesFirst, requiredFor, archived)
 	if err != nil {
 		http.Error(w, "Failed to retrieve sops", http.StatusInternalServerError)
 		return

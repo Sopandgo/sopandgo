@@ -156,9 +156,10 @@ One linked item in a list inside a `Card` — an SOP, a version, an asset, a sig
 
 **Anatomy**
 - Leading: a 40px `radius-field` tile on `base-200` with a 20px icon in `base-content-muted` (file-text for SOPs, paperclip for assets). The draft editor's Assets list shows a 40px thumbnail (`object-cover`, `base-300` border) for images and a file-text (PDF) or file icon otherwise, and its trailing button (**Insert** for images, **Link** for other files, `btn-sm` with icon and word) is always visible, never on hover only.
-- Main: title in `label` (truncates on one line), meta line in `meta` / `base-content-muted`; IDs and versions in `mono-id`.
+- Main: title in `label` (on phones up to two lines, from `sm` one line; then an ellipsis), meta line in `meta` / `base-content-muted`; IDs and versions in `mono-id`.
 - Tags on the meta line: at most three, then a `badge-ghost` "+N" button that shows the rest in place (its `title` names the hidden tags) and turns into "Show fewer". A tag the list is filtered by is always among the visible ones.
-- Trailing: a `StatusBadge` or `IntegrityStatus`, small actions (`btn-sm`), and a chevron when the whole row is a link. A second destination for the same item gets an icon-only `btn-square btn-ghost btn-sm` link here, never a link nested in the row's own; in the SOP list the row opens the latest version and a git-branch link opens the SOP page with all versions.
+- Status: the row's `StatusBadge` goes in the `status` snippet, never in `trailing`. From `sm` it is the first thing in the trailing area; on phones it opens the meta line, so a long status word ("release candidate") never squeezes the title. The SOP and version lists use it.
+- Trailing: an `IntegrityStatus`, small actions (`btn-sm`), and a chevron when the whole row is a link. A second destination for the same item gets an icon-only `btn-square btn-ghost btn-sm` link here, never a link nested in the row's own; in the SOP list the row opens the latest version and a git-branch link opens the SOP page with all versions.
 - Favorite toggle (`FavoriteToggle`): an icon-only outline star (`btn-square btn-ghost btn-sm`); a favorited SOP shows the star filled in the text colour (`fill-current`), not in `accent`. The same toggle sits next to the page title on the SOP and version pages.
 - Rows are square and separated by `base-300` hairlines; the last row has none. When the list ends the card, the last row takes the card's bottom `radius-box`, so its hover background stays inside the corners.
 
@@ -166,7 +167,7 @@ One linked item in a list inside a `Card` — an SOP, a version, an asset, a sig
 
 **Group heading**: above a group of rows, `label` in `base-content-muted`, sentence case, on `base-100` with a bottom hairline. Not uppercase-tracked.
 
-**Consumer provides**: `href` (optional; the whole row becomes a link), `icon`, `title`, `meta` (string or snippet), a `trailing` snippet, and `attention` (boolean).
+**Consumer provides**: `href` (optional; the whole row becomes a link), `icon`, `title`, `meta` (string or snippet), a `status` snippet, a `trailing` snippet, and `attention` (boolean).
 
 **Interaction**: hover `base-200`; focus ring inset (`outline-offset: -2px`) so it is not clipped by the card.
 
@@ -311,15 +312,15 @@ The modal that confirms a destructive action, such as restoring a backup (`#lib/
 
 ### Combobox
 
-A searchable single-select field for long lists — the audit-log filters for event type, actor and SOP, and later the tag picker — built on Bits UI's headless Combobox and styled with this theme.
+A searchable single-select field for long lists — the audit-log filters for event type, actor and SOP, the SOP list's tag filter, and the person picker on a group's page — built on Bits UI's headless Combobox and styled with this theme.
 
 **Why Bits UI**: it supplies `role="combobox"`, `aria-expanded`, `aria-activedescendant`, arrow-key and Escape handling, and closing without the current `setTimeout` blur workaround. daisyUI stays responsible for the look.
 
 **Anatomy**: a `TextField`-style label and input (with a chevrons-up-down or clear button at the right), and a listbox below on `base-100` with a `base-300` border, `radius-box` and `shadow-overlay`. Options are `body-sm` rows with `radius-field`; the keyboard-active option shows `focus-ring` inset, the selected option `primary-soft`.
 
-**Consumer provides**: `label`, `items` (`{ value, label, hint? }`, e.g. a user's display name with their role as hint), `value` (bindable), `placeholder`, and `name` for the form.
+**Consumer provides**: `label`, `options` (`{ value, label, description?, hint?, keywords? }`: a person's name as label, their email and role as the description line under it, "Can't sign" as hint), `value` (bindable), `placeholder`, `emptyLabel`, `limit`, `allLabel` for a filter whose first entry selects everything (leave it out for a picker), and `name` to post the value with a form.
 
-**Behaviour**: filters as you type; Enter selects; Escape closes, then clears; an empty result shows "No matches" in `base-content-muted`. The selected value's label stays in the input; the id goes into the URL filter.
+**Behaviour**: filters as you type; Enter selects; Escape closes, then clears; an empty result shows `emptyLabel` in `base-content-muted`. At most `limit` options show; when more match, a last line says how many and asks to keep typing. On the group page, adding a person clears the field and puts the cursor back for the next one. The selected value's label stays in the input; the id goes into the URL filter.
 
 **Don't**: copy-paste the three current audit-log implementations; replace all three with this one component.
 

@@ -73,7 +73,7 @@ Author acknowledgments are recorded when the version is created. Approver acknow
 
 The approver does not have to be a different person from the author: an admin or approver can take their own version through all three steps. Both acknowledgments record who it was.
 
-Every role with `sop:sign:reader` signs published versions as a reader: admins, approvers, editors and viewers. Training coverage expects each of them to, and the version page offers each of them the reader signature. Auditors read SOPs and never sign.
+Every role with `sop:sign:reader` can sign published versions as a reader: admins, approvers, editors and viewers. The version page offers each of them the reader signature. Auditors read SOPs and never sign. Who *owes* a signature is narrower when the SOP has groups; see [Who owes a signature](#who-owes-a-signature).
 
 The reject reason is stored on the `rejected` state row and in that transition's audit event, and `GET .../versions/{id}/summary` returns it as `rejection` (`reason`, `actor_user_id`, `actor_name`, `created_at`; `null` unless the version is rejected). The version page shows who rejected the version, when, and why. Rejections recorded before reasons were stored have `reason: null`; their reason went only to the channel notifications of the time and cannot be recovered.
 
@@ -83,7 +83,7 @@ Only one version is **current** at a time: the published one. `GET /api/sops/{so
 
 The change summary is stored on the version and shown in the version list, on the version page, and in the dashboard’s recent-publishes list. The version page also shows a line diff against the previous published version (or the previous version, if nothing is published yet) on its **Changes** tab, beside the document. `?view=changes` opens that tab directly; an approver opening a release candidate lands on it. Added and removed lines that embed an uploaded image (`![…](assets/…)`) show that image under the line. Assets belong to the SOP, file names are unique per SOP and files are never rewritten, so a removed line shows exactly the image the older version showed.
 
-When an email transport is switched on (not manual links), the lifecycle sends email to the people each step concerns: **promoting** to a release candidate emails everyone who can approve, with a link to the changes; **publishing** emails everyone who signs as a reader (auditors read SOPs but are not emailed); **rejecting** emails the version's author with the reason. The person who took the step is not emailed about it, and each email is in the recipient's language. Approvers and authors can switch their emails off under Account settings; the publish notice cannot be switched off. Admins choose under Settings → Notifications which of these events also go to Slack, Gotify or the generic webhook, and can preview who an event would reach. Every notice is queued and sent after the change is committed, so a slow or failing channel never delays or rolls back the lifecycle action. PDF export follows the same rule. Create, promote, approve and reject generate the PDF for the new state after the change is committed. If rendering fails (for example, Gotenberg is unreachable), the request still succeeds, the failure goes to the application log, and the PDF backfill at the next start creates the missing file. Until then, downloading that PDF returns **404**. Reminder digests for pending acknowledgments and emails for an archive are not sent. The home dashboard lists each person's own pending signatures.
+When an email transport is switched on (not manual links), the lifecycle sends email to the people each step concerns: **promoting** to a release candidate emails everyone who can approve, with a link to the changes; **publishing** emails everyone who owes a reader signature on the SOP (see [Who owes a signature](#who-owes-a-signature); auditors read SOPs but are not emailed); **rejecting** emails the version's author with the reason. The person who took the step is not emailed about it, and each email is in the recipient's language. Approvers and authors can switch their emails off under Account settings; the publish notice cannot be switched off. Admins choose under Settings → Notifications which of these events also go to Slack, Gotify or the generic webhook, and can preview who an event would reach. Every notice is queued and sent after the change is committed, so a slow or failing channel never delays or rolls back the lifecycle action. PDF export follows the same rule. Create, promote, approve and reject generate the PDF for the new state after the change is committed. If rendering fails (for example, Gotenberg is unreachable), the request still succeeds, the failure goes to the application log, and the PDF backfill at the next start creates the missing file. Until then, downloading that PDF returns **404**. Reminder digests for pending acknowledgments and emails for an archive are not sent. The home dashboard lists each person's own pending signatures.
 
 ---
 
@@ -147,6 +147,23 @@ This avoids ambiguity about which procedure was acknowledged.
 
 ---
 
+## Who owes a signature
+
+A **required reader** owes a reader signature on an SOP's published version. Groups decide who that is ([ADR 5](../adr/0005-groups-decide-who-owes-a-signature-not-who-can-read.md)):
+
+- **No groups:** every active user who can sign as a reader owes it. This is how every SOP works until someone assigns a group, so an install that never creates one sees no change.
+- **With groups:** the members of any of the SOP's groups owe it, if they are active and can sign. Auditors and deactivated accounts can stay members but owe nothing.
+- **Groups with no one who can sign:** no one owes it, and the SOP page's signature coverage says so. It never falls back to every reader.
+- **Not a restriction:** anyone with reader access can still read the SOP and sign it voluntarily. Coverage lists them under "Signed, not required".
+
+Groups belong to the SOP itself, not to a version. Approvers and admins set them on the SOP page at any time, including before the first publish and while the SOP is archived, so the first publish email already reaches the right people. The SOP page says how many people owe it, and the picker shows the number for the groups ticked before they are saved, with a warning when that is no one (`GET /api/groups/signers`). The approve panel shows who publishing will ask to sign. The unarchive card shows the groups and the count, so an SOP whose only group was deleted while it was archived visibly comes back owed by every reader. The publish email is planned when the version is published; a retry later does not ask the groups again. A change applies at once, is not versioned, and is not part of what anyone signs; the audit log records the groups before and after, by name.
+
+Admins create groups and choose members under **Admin → Groups**, or from a person's row under **Admin → Users**. Membership changes apply at once: someone who joins owes the group's published SOPs straight away, and someone who leaves owes nothing more. Signatures they already gave stay. Removing the last person who can sign from a group that SOPs in use have asks for confirmation first, on the group's page and under **Admin → Users**, because those SOPs are then owed by no one. A group that an SOP in use still has cannot be deleted; archived SOPs lose it, and the audit event names them.
+
+`group.Duties.Owes` in `backend/internal/group` is the only code that decides this. Signature coverage, each person's signature status, the publish email and the SOP list's filter all ask it; the filter uses `group.OwedCondition`, its SQL form, which a test keeps in step with it.
+
+**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to the SOPs in use, with a published version, that the signed-in person owes. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
+
 ## Tracking signature status
 
 The app compares each user’s acknowledgment history to the **currently published** SOP versions and exposes that as a list you can read from **`GET /api/auth/me/signature-status`**.
@@ -156,13 +173,16 @@ In the UI, the same breakdown appears on:
 - the **home dashboard** (`/dashboard`) — summary, “action required” lists, and links to sign the latest version; see `docs/concepts/home-dashboard.md`
 - **Your profile** (`/profile`) — full **Training / Signatures** card. Language, appearance, and password are on `/profile/settings`.
 
-This view is personal. The version page lists the signatures a version has received, but the app has no screen that lists who has not signed yet. The API returns that to approvers and admins (`GET /api/training/coverage` and `GET /api/sops/{sopID}/training`, scope `training:read`).
+This view is personal. Each row carries `required`: whether the user owes a signature on that SOP. The dashboard's count and its action-required card use only the required rows. The profile lists the other SOPs last, under "Other SOPs you may sign", and shows the user's groups.
+
+Approvers and admins see each SOP's signature coverage on its page: who owes a signature and has not signed, who has, and (collapsed) who signed without owing it. The API returns the same to them (`GET /api/sops/{sopID}/training`, and `GET /api/training/coverage` for every SOP, scope `training:read`). There is no screen that lists coverage for all SOPs at once.
 
 The categories are:
 
 - **Up to Date:** The user has acknowledged the latest published version.
-- **Action Required:** The user acknowledged an older version, but a new version has since been published.
-- **Not Started:** The user has never acknowledged any version of a published SOP.
+- **Action Required:** The user owes a signature and acknowledged an older version, but a new version has since been published.
+- **Not Started:** The user owes a signature and has never acknowledged any version of the published SOP.
+- **Other SOPs you may sign:** The user does not owe a signature (the SOP's groups leave them out) and has not signed the latest version.
 
 ---
 
@@ -188,6 +208,7 @@ User accounts may be disabled or removed from active use.
 - Past acknowledgments are never deleted
 - Historical records continue to reference the original user identity
 - Disabled users cannot create new acknowledgments
+- Disabled users keep their group memberships but owe no signatures; reactivating them brings the duty back
 
 This preserves historical traceability even as team members change.
 

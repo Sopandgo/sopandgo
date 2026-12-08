@@ -42,7 +42,13 @@ const EVENT_TITLES: Record<string, () => string> = {
     branding_updated: () => m.audit_branding_updated(),
     branding_logo_updated: () => m.audit_branding_logo_updated(),
     branding_logo_removed: () => m.audit_branding_logo_removed(),
-    branding_reset: () => m.audit_branding_reset()
+    branding_reset: () => m.audit_branding_reset(),
+    group_created: () => m.audit_group_created(),
+    group_updated: () => m.audit_group_updated(),
+    group_deleted: () => m.audit_group_deleted(),
+    group_member_added: () => m.audit_group_member_added(),
+    group_member_removed: () => m.audit_group_member_removed(),
+    sop_groups_changed: () => m.audit_sop_groups_changed()
 };
 
 export const auditEventOptions = Object.entries(EVENT_TITLES)
@@ -52,6 +58,7 @@ export const auditEventOptions = Object.entries(EVENT_TITLES)
 export const auditEntityOptions = [
     { value: 'acknowledgment', label: m.audit_entity_acknowledgment() },
     { value: 'email', label: m.audit_entity_email() },
+    { value: 'group', label: m.audit_entity_group() },
     { value: 'sop', label: m.audit_entity_sop() },
     { value: 'sop_asset', label: m.audit_entity_sop_asset() },
     { value: 'sop_version', label: m.audit_entity_sop_version() },
@@ -63,6 +70,7 @@ export const auditEntityOptions = [
 const ENTITY_TITLES: Record<string, () => string> = {
     acknowledgment: () => m.audit_entity_acknowledgment(),
     email: () => m.audit_entity_email(),
+    group: () => m.audit_entity_group(),
     mail: () => m.audit_entity_email(),
     sop: () => m.audit_entity_sop(),
     sop_asset: () => m.audit_entity_sop_asset(),
@@ -121,6 +129,38 @@ export function eventSummary(eventType: string, payload: string): string | null 
         const from = typeof data.old_name === 'string' ? data.old_name || DEFAULT_BRAND_NAME : null;
         const to = typeof data.new_name === 'string' ? data.new_name || DEFAULT_BRAND_NAME : null;
         if (from && to && from !== to) return `${from} → ${to}`;
+    }
+
+    if (key === 'group_created' || key === 'group_deleted') {
+        if (typeof data.name === 'string' && data.name) return data.name;
+    }
+
+    if (key === 'group_updated') {
+        const from = data.old_name;
+        const to = data.new_name;
+        if (typeof from === 'string' && typeof to === 'string') return from === to ? to : `${from} → ${to}`;
+    }
+
+    if (key === 'group_member_added' || key === 'group_member_removed') {
+        const who = data.display_name;
+        const group = data.group_name;
+        if (typeof who === 'string' && typeof group === 'string') return `${who} · ${group}`;
+    }
+
+    if (key === 'sop_groups_changed') {
+        // Names as they were then, so a later rename does not rewrite history.
+        const names = (list: unknown) =>
+            Array.isArray(list)
+                ? list
+                      .map((g) => (g && typeof g === 'object' ? (g as { name?: unknown }).name : null))
+                      .filter((n): n is string => typeof n === 'string')
+                : null;
+        const from = names(data.before);
+        const to = names(data.after);
+        if (from && to) {
+            const label = (list: string[]) => (list.length ? list.join(', ') : m.groups_all_readers());
+            return `${label(from)} → ${label(to)}`;
+        }
     }
 
     if (key === 'user_role_updated') {

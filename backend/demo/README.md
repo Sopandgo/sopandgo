@@ -27,6 +27,7 @@ All fields are optional. Without the file, every version is published and nothin
 ```json
 {
   "tags": ["Safety"],
+  "groups": ["Equipment owners"],
   "final_state": "rc",
   "change_summaries": ["Initial release", "Added cycle log"],
   "read_by": { "researcher": [1] },
@@ -41,8 +42,9 @@ All fields are optional. Without the file, every version is published and nothin
 | `change_summaries` | One change summary per version, in file order. Missing entries default to "Updated procedure". |
 | `read_by` | Demo user key to the version numbers that user signed as a reader. A version must be published to be signed. |
 | `favorited_by` | Demo user keys that favorite the SOP. |
+| `groups` | Demo groups whose members owe a reader signature on the SOP. Without it, every reader does. The groups are defined in `cmd/seed-demo-data/main.go`: `Molecular Biology bench` (researcher, manager) and `Equipment owners` (manager, qa). The QA officer sets them before the first publish. |
 
-Demo user keys are `manager` (editor, authors every version), `qa` (approver, publishes every version), and `researcher` (viewer). With `DEMO_MODE=true` the seeder also creates `auditor@demo.local` and `admin@demo.local`, the accounts the demo banner switches to; `sop.json` cannot name them. It creates the bootstrap admin first, because the API only does so while no admin exists. It also seeds example admin settings (`cmd/seed-demo-data/demo_config.go`): notification routing, an ops address, an email the manager switched off, and a deactivated `former@demo.local`. With `SECRET_ENCRYPTION_KEY` set, it adds SMTP, Slack and a signed webhook on `.invalid` hosts, and records the deliveries the seeded promotions and publications would have made, with the Slack message about the waiting release candidate failed. Without the key, email and integrations stay unconfigured. The bootstrap admin is not given a demo avatar. When `avatars/<key>.jpg` is present, the seeder uploads it through the same profile-picture pipeline as the product (four JPEG sizes under `DATA_DIR/users/`).
+Demo user keys are `manager` (editor, authors every version), `qa` (approver, publishes every version), and `researcher` (viewer). With `DEMO_MODE=true` the seeder also creates `auditor@demo.local` and `admin@demo.local`, the accounts the demo banner switches to; `sop.json` cannot name them. It creates the bootstrap admin first, because the API only does so while no admin exists. It also seeds example admin settings (`cmd/seed-demo-data/demo_config.go`): notification routing, an ops address, an email the manager switched off, and a deactivated `former@demo.local` who stays a member of the Molecular Biology bench. With `SECRET_ENCRYPTION_KEY` set, it adds SMTP, Slack and a signed webhook on `.invalid` hosts, and records the deliveries the seeded promotions and publications would have made, with the Slack message about the waiting release candidate failed. Without the key, email and integrations stay unconfigured. The bootstrap admin is not given a demo avatar. When `avatars/<key>.jpg` is present, the seeder uploads it through the same profile-picture pipeline as the product (four JPEG sizes under `DATA_DIR/users/`).
 
 The seeder rejects unknown fields and invalid values. `go test ./cmd/seed-demo-data` seeds this folder into a temporary directory, so run it after changing demo data.
 

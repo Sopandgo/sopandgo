@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
+	"github.com/sopandgo/sopandgo/backend/internal/auth"
 	"github.com/sopandgo/sopandgo/backend/internal/errkind"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 )
 
 // currentVersionStateSQL is a version's current state: its newest state row, with
@@ -109,7 +111,9 @@ func requireSOPActiveRecord(db audit.DBTX, sopID string) error {
 	return nil
 }
 
-func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID string, searchQuery string, favoritesOnly, favoritesFirst bool, archived ArchiveFilter) ([]SOPListItem, int, error) {
+// requiredFor, when set, keeps only the SOPs that person must sign now: in use,
+// with a published version, and owed by them (group.OwedCondition).
+func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID string, searchQuery string, favoritesOnly, favoritesFirst bool, requiredFor *auth.User, archived ArchiveFilter) ([]SOPListItem, int, error) {
 	var args []any
 	var conditions []string
 	joins := ""
@@ -136,6 +140,15 @@ func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID strin
 	if searchQuery != "" {
 		conditions = append(conditions, "s.title LIKE ?")
 		args = append(args, "%"+searchQuery+"%")
+	}
+
+	if requiredFor != nil {
+		owed, owedArgs := group.OwedCondition("s.id", *requiredFor)
+		conditions = append(conditions,
+			"s.archived_at IS NULL",
+			"EXISTS (SELECT 1 FROM sop_versions v WHERE v.sop_id = s.id AND "+currentVersionStateSQL+" = 'published')",
+			owed)
+		args = append(args, owedArgs...)
 	}
 
 	switch archived {

@@ -13,6 +13,7 @@ import (
 	"github.com/sopandgo/sopandgo/backend/internal/api"
 	"github.com/sopandgo/sopandgo/backend/internal/audit"
 	"github.com/sopandgo/sopandgo/backend/internal/auth"
+	"github.com/sopandgo/sopandgo/backend/internal/group"
 	"github.com/sopandgo/sopandgo/backend/internal/backup"
 	"github.com/sopandgo/sopandgo/backend/internal/branding"
 	"github.com/sopandgo/sopandgo/backend/internal/errreport"
@@ -261,7 +262,7 @@ func main() {
 		DemoMode: demoMode,
 	}
 
-	apiServer := api.New(config, auditLogger, authService, sopService, mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
+	apiServer := api.New(config, auditLogger, authService, sopService, group.NewService(store.DB, auditLogger), mailService, smtpSettingsStore, notifyService, integrationSettings, backupService, s3Settings, s3Scheduler, brandingService)
 	apiServer.SetAuditAnchoring(anchorService)
 	apiServer.SetErrorReporting(errorReporting)
 	// After api.New, so routing knows users, email and demo mode.

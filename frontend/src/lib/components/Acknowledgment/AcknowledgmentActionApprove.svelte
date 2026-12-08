@@ -1,6 +1,7 @@
 <script lang="ts">
     import { enhance } from '$app/forms';
-    import type { User } from '#lib/sdk/types.js';
+    import type { GroupRef, User } from '#lib/sdk/types.js';
+    import GroupChips from '#lib/components/GroupChips.svelte';
     import Alert from '#lib/components/Alert.svelte';
     import { SignatureIcon } from '@lucide/svelte';
     import * as m from '#lib/paraglide/messages.js';
@@ -16,10 +17,13 @@
 
     let {
         user,
-        form
+        form,
+        groups = []
     }: {
         user: User;
-        form?: SignFormResult | null; 
+        form?: SignFormResult | null;
+        /** The SOP's groups, so the approver sees who will be asked to sign. */
+        groups?: GroupRef[];
     } = $props();
 
     let loading = $state(false);
@@ -33,6 +37,11 @@
         <br/>
         {m.ack_approve_supersede()}
     </p>
+
+    <div class="mt-3 flex flex-col gap-2">
+        <p class="text-sm text-base-content/70">{m.approve_groups()}</p>
+        <GroupChips {groups} />
+    </div>
 
     <form
         method="POST"

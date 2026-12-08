@@ -31,6 +31,8 @@
 
     <ListUsers
         items={data.users}
+        groups={data.groups ?? []}
+        signers={data.signers ?? null}
         currentUserId={data.user?.id ?? null}
         mailMode={data.smtp?.effective_mail_mode ?? 'manual_links'}
         optOuts={data.optOuts ?? {}}
