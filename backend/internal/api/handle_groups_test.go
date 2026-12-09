@@ -450,6 +450,39 @@ func TestGroupsAPI_RequiredForMeListsWhatTheUserStillHasToSign(t *testing.T) {
 	}
 }
 
+// Writing or approving a version is not reading it as published: the author
+// and the approver still owe a reader signature, and the dashboard, "Required
+// for me" and coverage all say so until they give it.
+func TestGroupsAPI_AuthorAndApproverStillOweAReaderSignature(t *testing.T) {
+	g := newGroupLab(t)
+	const required = "?required_for_me=true"
+
+	for name, c := range map[string]*adminClient{"author": g.editor, "approver": g.approver} {
+		if row := g.myStatus(c)[g.sopID]; row.HasSignedLatest {
+			t.Errorf("%s before a reader signature: has_signed_latest = true, want false", name)
+		}
+		if got := g.listIDs(c, required); !slices.Equal(got, []string{g.sopID}) {
+			t.Errorf("%s before a reader signature: required for me = %v, want [%s]", name, got, g.sopID)
+		}
+	}
+	if got := ids(g.coverage().Unsigned); !slices.Contains(got, "lab-editor") || !slices.Contains(got, "lab-approver") {
+		t.Errorf("coverage unsigned = %v, want the author and the approver in it", got)
+	}
+
+	if rec := g.approver.do(http.MethodPost, fmt.Sprintf("/api/sops/%s/versions/%s/add-reader", g.sopID, g.versionID), nil); rec.Code != http.StatusOK && rec.Code != http.StatusCreated {
+		t.Fatalf("approver signs as reader: %d %s", rec.Code, rec.Body.String())
+	}
+	if !g.myStatus(g.approver)[g.sopID].HasSignedLatest {
+		t.Error("approver after a reader signature: has_signed_latest = false, want true")
+	}
+	if got := g.listIDs(g.approver, required); len(got) != 0 {
+		t.Errorf("approver after a reader signature: required for me = %v, want nothing", got)
+	}
+	if got := ids(g.coverage().Signed); !slices.Equal(got, []string{"lab-approver"}) {
+		t.Errorf("coverage signed = %v, want [lab-approver]", got)
+	}
+}
+
 func TestGroupsAPI_SignersTellApproversWhoWouldOwe(t *testing.T) {
 	g := newGroupLab(t)
 	owners := g.createGroup("Equipment owners")
