@@ -2,6 +2,28 @@
 
 All notable releases of SOPandGO are documented here. The project follows semantic versioning for tagged releases from **1.0.0** onward.
 
+## 1.6.0
+
+Groups decide who has to sign which SOP, so a lab with several teams no longer asks everyone to sign everything.
+
+- **Groups.** Admins create groups under **Admin → Groups** and choose their members, on the group's page or in Admin → Users. Approvers and admins choose an SOP's groups on its page. Only the members of those groups then owe a signature on the published version and receive the publish email. An SOP without groups is owed by every reader, as before, so nothing changes until someone assigns a group to an SOP.
+- **Groups never hide an SOP.** Everyone with reader access can still read and sign every SOP. Signature coverage lists a signature from someone who does not owe it under "Signed, not required". Auditors and deactivated accounts can stay in a group, but they owe nothing.
+- **Changes apply at once and are audited.** A new member owes the group's published SOPs straight away. Someone who leaves owes nothing more, and the signatures they gave stay. Groups belong to the SOP, not to a version, so changing them never needs a new version or a new signature. The audit log records every change to a group, its members and an SOP's groups, with group names.
+- **Warnings before no one owes an SOP.** The SOP page says how many people owe it, and the picker shows that number before you save. Before you remove the last person who can sign from a group that SOPs in use have, SOPandGO asks you to confirm, both on the group's page and in Admin → Users. A group cannot be deleted while an SOP in use has it. The approve panel shows who will be asked to sign after publishing, and the unarchive card shows the SOP's groups and how many people will owe it.
+- **What each person owes.** The dashboard and the welcome line count only the SOPs a person owes. The profile lists those SOPs first, then "Other SOPs you may sign", then the person's groups. A **Required for me** toggle in the SOP library lists the published SOPs you owe and have not signed yet, the same SOPs the dashboard lists.
+- **Settings → Notifications.** Once a group exists, the publish row says it reaches up to N people, depending on each SOP's groups. The preview lists readers outside the SOP's groups as skipped.
+- Long SOP titles stay readable on phones, because a status such as "release candidate" now sits below the title. When you add a member to a group, you can search people by name or email.
+- The Go backend in the arm64 image is now cross-compiled instead of built under emulation. The resulting program is the same.
+- Frontend dependencies are updated, including Svelte 5.60.2 and Vite 8.4.1. Dependabot now also watches the Go modules and the Docker base images, and CI checks the backend for data races and known vulnerabilities.
+
+### Upgrading from 1.5.x
+
+- Migration 34 runs on startup. Export a backup, then `docker compose pull` and `docker compose up -d`. There are no new environment variables, and `docker-compose.yml` is unchanged.
+- Until an SOP has a group, everyone who can sign still owes it and still gets its publish email. Once you assign groups, people outside them no longer get the publish email for that SOP. Check who is in a group before you assign it to an SOP.
+- API clients: in coverage (`GET /api/training/coverage` and `GET /api/sops/{sopID}/training`), `signed` and `unsigned` now count only the people who owe the SOP. New fields: `signed_not_required`, `no_one_required`, and `required` on each row of `GET /api/auth/me/signature-status`. For SOPs without groups, the counts are unchanged. See [Groups](docs/dev/api-reference.md).
+- To go back to 1.5.0 after migration 34 has run, restore the backup. Do not point 1.5.0 at the migrated database.
+- A demo deployment (`DEMO_MODE=true`) reseeds on start and gets two example groups. A trial install that already has data keeps its SOPs and has no groups.
+
 ## 1.5.0
 
 SOPs with several images show every one of them, and the public demo shows the admin area, read-only.

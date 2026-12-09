@@ -27,6 +27,7 @@ SOPandGO keeps each **standard operating procedure (SOP)** as a versioned docume
 
 - Send a draft for review. An approver publishes it or rejects it with a reason, and can see the changes line by line first.
 - Read the published version in the app or download it as a PDF.
+- Decide who has to sign which procedure with groups, such as a team or the owners of a piece of equipment. A group never hides a procedure from anyone.
 - The home page shows each person what they still need to sign, what was just published, and their favorite procedures.
 - Find procedures by title or tag. Archive the ones no longer used: they become read-only, and nothing is deleted.
 - Announce a new version by email. Send publish, review, and rejection notices to Slack, Gotify, or your own webhook.
