@@ -75,9 +75,10 @@ COPY --from=frontend-builder /app/frontend/package.json ./package.json
 COPY --from=frontend-builder /app/frontend/package-lock.json ./package-lock.json
 
 # Install only production dependencies for the Node server.
-# The lockfile is required: npm 10 on node:22-slim exits 1 with
+# The lockfile is required: npm 10 on node:22-slim exited 1 with
 # "Cannot read properties of null (reading 'edgesOut')" when this
-# install is resolved from package.json alone.
+# install was resolved from package.json alone, and the lockfile keeps
+# the installed versions the same as the ones the tests ran against.
 RUN npm ci --omit=dev
 
 # 3. Caddy Configuration
