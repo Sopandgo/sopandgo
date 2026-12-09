@@ -10,14 +10,14 @@ After a feature or fix:
 2. Merge into `main` when checks are green.
 3. Stop.
 
-`main` is the latest code. Labs do not receive that merge. Several changes can land before any of them ship. Pushing to `main` runs tests and builds the container image. It does not publish a tag or an image.
+`main` is the latest code. Labs do not receive that merge. Several changes can land before any of them ship. Pushing to `main` runs tests and builds the container image for `linux/amd64` and `linux/arm64`, the same platforms a release publishes. It does not publish a tag or an image. Pull requests build `linux/amd64` only.
 
 ## A tag is what labs can run
 
 Do this only when `main` is ready for other people. One tag can include many merged changes.
 
 1. On `main`, add a heading to [CHANGELOG.md](../../CHANGELOG.md). The heading is the version **without** a `v`, for example `## 1.0.1`. Under it, describe what changed.
-2. Checks on `main` are green.
+2. Checks on `main` are green, including the image job for the commit you will tag. That job builds the arm64 image, so a failure there would also fail the release.
 3. Tag that commit and push the tag. Tag `main` after the merge, not the pull request branch.
 
 ```bash

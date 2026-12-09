@@ -30,7 +30,14 @@ COPY frontend/ .
 RUN npm run build
 
 # --- Stage 2: Build Backend (Go) ---
-FROM golang:1.27-alpine AS backend-builder
+# Cross-compile on the builder's own CPU ($BUILDPLATFORM) for the target
+# platform, so the linux/arm64 release does not compile Go under QEMU. The
+# backend is pure Go (modernc SQLite, no cgo), so the binary is the same as a
+# native build.
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
+ARG TARGETOS
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}
 WORKDIR /app/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
