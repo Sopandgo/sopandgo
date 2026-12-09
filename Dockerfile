@@ -13,7 +13,7 @@
 # --- Caddy binary source ---
 # A FROM line, not an inline `COPY --from=caddy:<tag>`, so Dependabot sees the
 # tag and opens update pull requests for it.
-FROM caddy:2.11.7 AS caddy
+FROM caddy:2.11.8 AS caddy
 
 # --- Stage 1: Build Frontend (SvelteKit) ---
 # Compile on the builder's own CPU ($BUILDPLATFORM). The release also builds
