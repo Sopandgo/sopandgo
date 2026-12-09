@@ -18,7 +18,15 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
       - name: Test
-        run: go test ./...
+        run: go test -race ./...
+      # Fails when the code calls a function with a known vulnerability in a
+      # dependency or the Go standard library. The fix is usually a version bump.
+      - name: Vulnerability check
+        uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: backend/go.mod
+          work-dir: backend
+          repo-checkout: false
 
   frontend:
     runs-on: ubuntu-latest

@@ -30,7 +30,7 @@ cd backend && go test ./...
 cd frontend && npm test && npm run check
 ```
 
-CI runs the same commands, so a pull request with a `svelte-check` error does not pass.
+CI runs the same commands, so a pull request with a `svelte-check` error does not pass. CI also runs the backend tests with `-race`, which needs cgo and a C compiler (so it may not work on a plain Windows install), and runs [`govulncheck`](https://go.dev/doc/tutorial/govulncheck). `govulncheck` fails a pull request when the backend calls code with a known vulnerability, even if the pull request did not cause it. Bump the affected module to fix it.
 
 ## Pull requests
 
