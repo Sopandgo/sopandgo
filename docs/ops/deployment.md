@@ -57,8 +57,9 @@ A fresh install has no demo accounts. Demo users and sample SOPs are inserted on
 4. Optionally save SMTP or Resend under **Settings → Email**, switch it on, and send a test email. Without a transport switched on, invites use manual links.
 5. Turn on two-factor authentication for the admin account in **Account settings**, store the recovery codes, and choose the organization's required second factor under **Settings** (General → Security). If an admin is locked out later, see [Locked-out admin](#locked-out-admin-break-glass).
 6. Create a real user invite. Keep demo data only for a trial.
-7. Open **Settings → Backup**, export a `.zip`, and validate it.
-8. Practice restore once on a non-production copy: stage apply, restart the container, and confirm SOPs and acknowledgments. See [Backup and restore](./backup-and-restore.md).
+7. If different teams sign different SOPs, create groups under **Admin → Groups**, add their members, and choose each SOP's groups on its page. An SOP without groups is owed by every reader. Groups never hide an SOP; see [Who owes a signature](../concepts/versioning-and-signatures.md#who-owes-a-signature).
+8. Open **Settings → Backup**, export a `.zip`, and validate it.
+9. Practice restore once on a non-production copy: stage apply, restart the container, and confirm SOPs and acknowledgments. See [Backup and restore](./backup-and-restore.md).
 
 ## Advanced Configuration
 
@@ -135,13 +136,13 @@ Use **Send test** per channel to verify. A failure names only the scheme and hos
   | Event | Email goes to |
   | --- | --- |
   | `sop_rc` (release candidate ready) | everyone who can approve |
-  | `sop_published` | everyone who signs as a reader: admins, approvers, editors and viewers, not auditors (mandatory) |
+  | `sop_published` | everyone who owes a reader signature on the SOP: the members of its groups, or, when it has none, every admin, approver, editor and viewer. Never auditors (mandatory) |
   | `sop_rejected` | the version's author, with the reason |
   | `break_glass_used` (an admin was reset with `recover-admin`) | admins and the ops address (mandatory) |
   | `integrity_check_failed`, `audit_anchor_failed`, `audit_anchoring_changed`, `backup_s3_failed`, `backup_restored` | admins and the ops address |
 
   The person who caused an event is not emailed about it. Each email uses the recipient's language. Users can switch off any email except the mandatory ones under **Account settings**; **Admin → Users** lists what each person switched off. The optional **ops address** (a team mailbox, say) receives every admin alert as well. After the upgrade, email is on for every event, and Slack, Gotify and the webhook keep the events they had.
-- **Preview an event:** pick an event (and, for SOP events, a published version) to see every delivery with its reason, everyone skipped and why (switched off, deactivated, no address, did it themselves, channel not set up), and the exact message in each language. Nothing is sent unless you press a channel under **Send this to me only**.
+- **Preview an event:** pick an event (and, for SOP events, a published version) to see every delivery with its reason, everyone skipped and why (switched off, deactivated, no address, did it themselves, not in the SOP's groups, channel not set up), and the exact message in each language. Nothing is sent unless you press a channel under **Send this to me only**.
 - **Delivery log:** every delivery of the last 90 days, filterable by status, channel and event. A failed delivery is retried after 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours, then shown as failed; **Send again** queues a failed or cancelled one once more. Only the final outcome is written to the audit log (`notification_sent` or `notification_failed`, with a user ID or channel name, never an email address).
 
 Deliveries are queued in the database and sent by a background worker within seconds, so approving or promoting never waits for a slow channel, and a failed delivery never undoes the action. Before each try the worker checks again that the recipient is still active, still wants the email, and that the channel is still on. Restoring a backup cancels everything still waiting, so notices from before the backup are not sent twice.
