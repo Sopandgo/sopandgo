@@ -19,7 +19,7 @@ FROM caddy:2.11.8 AS caddy
 # Compile on the builder's own CPU ($BUILDPLATFORM). The release also builds
 # linux/arm64 under QEMU, and Paraglide's compile then exceeds Lix's 60s
 # commit limit. The output is JavaScript and is copied into the target image.
-FROM --platform=$BUILDPLATFORM node:22-slim AS frontend-builder
+FROM --platform=$BUILDPLATFORM node:26-slim AS frontend-builder
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 WORKDIR /app/frontend
@@ -53,7 +53,7 @@ RUN go build -o /sopandgo ./cmd/sopandgo
 RUN go build -o /seeder ./cmd/seed-demo-data
 
 # --- Stage 3: Final Runtime Image ---
-FROM node:22-slim
+FROM node:26-slim
 ARG APP_VERSION=dev
 ENV APP_VERSION=${APP_VERSION}
 WORKDIR /app
