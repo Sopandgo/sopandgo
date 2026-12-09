@@ -14,6 +14,8 @@ SvelteKit 3 + Svelte 5 application (Node adapter in production). UI uses Tailwin
 
 Two TypeScript versions are installed on purpose. `@typescript/native` is an alias for TypeScript 7, which `npm run check` uses. `typescript` stays on 6 because SvelteKit and `svelte-check` still need its JavaScript API and do not accept 7 as a peer dependency.
 
+`overrides` in `package.json` raises `postcss-selector-parser` under `@tailwindcss/typography` to `^6.1.5`. The plugin pins exactly `6.0.10`, which is affected by [GHSA-rj75-hqrm-r3gf](https://github.com/advisories/GHSA-rj75-hqrm-r3gf), and Dependabot cannot move an exact pin. The parser only runs during the build, on this project's own CSS, and the built CSS is the same byte for byte. Remove the override once a typography release allows a fixed version ([tailwindcss-typography#430](https://github.com/tailwindlabs/tailwindcss-typography/issues/430)).
+
 ## Creating a new SOP version
 
 Route: **`/sops/[sop_id]/new`** (`src/routes/(app)/sops/[sop_id]/new/`). The page holds the draft text and shares it between two components:

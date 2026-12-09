@@ -43,6 +43,11 @@
 		"turndown": "^7.2.5",
 		"turndown-plugin-gfm": "^1.0.2"
 	},
+	"overrides": {
+		"@tailwindcss/typography": {
+			"postcss-selector-parser": "^6.1.5"
+		}
+	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
