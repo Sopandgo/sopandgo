@@ -20,6 +20,34 @@ updates:
         applies-to: security-updates
         patterns: ["*"]
 
+  - package-ecosystem: "gomod"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Vienna"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # Base images in the Dockerfile: node, golang and caddy.
+  # A new Go minor also needs the `go` line in backend/go.mod, and a new Node
+  # major also needs `node-version` in .github/workflows/ci.yml.
+  # The compose file's `ghcr.io/sopandgo/sopandgo:1` tag is not watched on purpose.
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Vienna"
+    open-pull-requests-limit: 5
+
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

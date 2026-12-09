@@ -10,6 +10,11 @@
 # Set ORIGIN and other variables in .env (from .env.example).
 # ==========================================
 
+# --- Caddy binary source ---
+# A FROM line, not an inline `COPY --from=caddy:<tag>`, so Dependabot sees the
+# tag and opens update pull requests for it.
+FROM caddy:2.11.7 AS caddy
+
 # --- Stage 1: Build Frontend (SvelteKit) ---
 # Compile on the builder's own CPU ($BUILDPLATFORM). The release also builds
 # linux/arm64 under QEMU, and Paraglide's compile then exceeds Lix's 60s
@@ -56,7 +61,7 @@ WORKDIR /app
 # 1. Install Caddy (reverse proxy and entry point).
 # Copy the official static binary. The Cloudsmith apt repository is not used;
 # it returns HTTP 402 when its public quota is exhausted.
-COPY --from=caddy:2.11.7 /usr/bin/caddy /usr/bin/caddy
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 
 # 2. Copy Build Artifacts
 # Backend binaries

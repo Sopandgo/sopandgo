@@ -17,8 +17,18 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      # Pushes to main run the tests with the race detector. It makes the suite
+      # about four times slower (over 8 minutes), so pull requests run without it.
       - name: Test
-        run: go test ./...
+        run: go test ${{ github.event_name == 'push' && '-race' || '' }} ./...
+      # Fails when the code calls a function with a known vulnerability in a
+      # dependency or the Go standard library. The fix is usually a version bump.
+      - name: Vulnerability check
+        uses: golang/govulncheck-action@v1
+        with:
+          go-version-file: backend/go.mod
+          work-dir: backend
+          repo-checkout: false
 
   frontend:
     runs-on: ubuntu-latest
