@@ -43,13 +43,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Pushes to main also build linux/arm64 under QEMU, like a release. Tags
+      # are cut from main, so an arm64 build failure shows up before a tag.
+      # Pull requests build amd64 only, to stay fast.
+      - name: Set up QEMU
+        if: github.event_name == 'push'
+        uses: docker/setup-qemu-action@v4
       - uses: docker/setup-buildx-action@v4
       - name: Build image
         uses: docker/build-push-action@v7
         with:
           context: .
           push: false
-          platforms: linux/amd64
+          platforms: ${{ github.event_name == 'push' && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
           build-args: APP_VERSION=dev
           cache-from: type=gha
           cache-to: type=gha,mode=max
