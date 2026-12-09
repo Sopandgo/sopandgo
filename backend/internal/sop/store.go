@@ -113,9 +113,9 @@ func requireSOPActiveRecord(db audit.DBTX, sopID string) error {
 
 // requiredFor, when set, keeps only the SOPs that person must sign now: in use,
 // owed by them (group.OwedCondition), and with a published version they have
-// not signed. That is what the dashboard counts as pending
-// (getSignatureStatusByUserIDRecord): any acknowledgment of theirs on the
-// published version counts.
+// not signed as a reader. That is what the dashboard counts as pending
+// (getSignatureStatusByUserIDRecord) and what coverage counts as unsigned: an
+// author or approver acknowledgment is not a reader signature.
 func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID string, searchQuery string, favoritesOnly, favoritesFirst bool, requiredFor *auth.User, archived ArchiveFilter) ([]SOPListItem, int, error) {
 	var args []any
 	var conditions []string
@@ -150,9 +150,9 @@ func listSOPsRecord(db audit.DBTX, userID string, limit, offset int, tagID strin
 		conditions = append(conditions,
 			"s.archived_at IS NULL",
 			`EXISTS (SELECT 1 FROM sop_versions v WHERE v.sop_id = s.id AND `+currentVersionStateSQL+` = 'published'
-				AND NOT EXISTS (SELECT 1 FROM sop_acknowledgments a WHERE a.sop_version_id = v.id AND a.user_id = ?))`,
+				AND NOT EXISTS (SELECT 1 FROM sop_acknowledgments a WHERE a.sop_version_id = v.id AND a.user_id = ? AND a.ack_type = ?))`,
 			owed)
-		args = append(args, requiredFor.ID)
+		args = append(args, requiredFor.ID, AckTypeRead)
 		args = append(args, owedArgs...)
 	}
 
@@ -929,6 +929,9 @@ func getActivePublishedVersionIDRecord(db audit.DBTX, sopID string, excludeVersi
 	return oldPublishedVersionID, nil
 }
 
+// getSignatureStatusByUserIDRecord counts reader signatures only, as coverage
+// and the version page do: writing or approving a version is not reading it as
+// published, so the author and the approver still owe a reader signature.
 func getSignatureStatusByUserIDRecord(db audit.DBTX, userID string) ([]UserSignatureStatus, error) {
 	const query = `
 		WITH RankedPublished AS (
@@ -960,7 +963,7 @@ func getSignatureStatusByUserIDRecord(db audit.DBTX, userID string) ([]UserSigna
 		UserAcks AS (
 			SELECT sop_version_id, MAX(created_at) as created_at
 			FROM sop_acknowledgments
-			WHERE user_id = ?
+			WHERE user_id = ? AND ack_type = ?
 			GROUP BY sop_version_id
 		)
 		SELECT 
@@ -980,7 +983,7 @@ func getSignatureStatusByUserIDRecord(db audit.DBTX, userID string) ([]UserSigna
 		ORDER BY lp.title ASC
 	`
 
-	rows, err := db.Query(query, userID)
+	rows, err := db.Query(query, userID, AckTypeRead)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get signature status: %w", err)
 	}

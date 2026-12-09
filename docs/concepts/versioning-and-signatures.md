@@ -162,7 +162,7 @@ Admins create groups and choose members under **Admin → Groups**, or from a pe
 
 `group.Duties.Owes` in `backend/internal/group` is the only code that decides this. Signature coverage, each person's signature status, the publish email and the SOP list's filter all ask it; the filter uses `group.OwedCondition`, its SQL form, which a test keeps in step with it.
 
-**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to what the signed-in person still has to sign: SOPs in use that they owe, whose published version they have not signed yet. That is the same set the dashboard lists as pending, and signing takes an SOP off both. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
+**Required for me:** the SOP list (`/sops`) has a **Required for me** button (`?required_for_me=true`, `GET /api/sops?required_for_me=true`). It narrows the list to what the signed-in person still has to sign: SOPs in use that they owe, whose published version they have not signed as a reader yet. That is the same set the dashboard lists as pending, and a reader signature takes an SOP off both. It is off by default and never hides an SOP from anyone: turned off, the list shows every SOP again. Auditors, who owe nothing, don't see it, and the archive view drops it.
 
 ## Tracking signature status
 
@@ -173,16 +173,16 @@ In the UI, the same breakdown appears on:
 - the **home dashboard** (`/dashboard`) — summary, “action required” lists, and links to sign the latest version; see `docs/concepts/home-dashboard.md`
 - **Your profile** (`/profile`) — full **Training / Signatures** card. Language, appearance, and password are on `/profile/settings`.
 
-This view is personal. Each row carries `required`: whether the user owes a signature on that SOP. The dashboard's count and its action-required card use only the required rows. The profile lists the other SOPs last, under "Other SOPs you may sign", and shows the user's groups.
+This view is personal, and it counts reader signatures only, as coverage and the version page do. Writing or approving a version is not reading it as published: the author and the approver of a version still owe it a reader signature, and the version page offers them one. Each row carries `required`: whether the user owes a signature on that SOP. The dashboard's count and its action-required card use only the required rows. The profile lists the other SOPs last, under "Other SOPs you may sign", and shows the user's groups.
 
 Approvers and admins see each SOP's signature coverage on its page: who owes a signature and has not signed, who has, and (collapsed) who signed without owing it. The API returns the same to them (`GET /api/sops/{sopID}/training`, and `GET /api/training/coverage` for every SOP, scope `training:read`). There is no screen that lists coverage for all SOPs at once.
 
 The categories are:
 
-- **Up to Date:** The user has acknowledged the latest published version.
-- **Action Required:** The user owes a signature and acknowledged an older version, but a new version has since been published.
-- **Not Started:** The user owes a signature and has never acknowledged any version of the published SOP.
-- **Other SOPs you may sign:** The user does not owe a signature (the SOP's groups leave them out) and has not signed the latest version.
+- **Up to Date:** The user has signed the latest published version as a reader.
+- **Action Required:** The user owes a signature and signed an older version as a reader, but a new version has since been published.
+- **Not Started:** The user owes a signature and has never signed any version of the SOP as a reader.
+- **Other SOPs you may sign:** The user does not owe a signature (the SOP's groups leave them out) and has not signed the latest version as a reader.
 
 ---
 

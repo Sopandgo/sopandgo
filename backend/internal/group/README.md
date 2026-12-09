@@ -18,7 +18,7 @@ Callers load a `Duties` snapshot once (`Service.Duties`) and ask it about many S
 | `sop.Service.TrainingCoverage` | required readers who signed and did not, and who signed without owing it |
 | `sop.Service.GetSignatureStatusByUser` | `required` on each of a user's rows (dashboard count, profile) |
 | `api.NotifyDirectory.RequiredReaders` | who the `sop_published` email goes to (`notify`) |
-| `sop` list query, through `OwedCondition` | the SOP list's **Required for me** filter (`required_for_me=true`): owed and not yet signed |
+| `sop` list query, through `OwedCondition` | the SOP list's **Required for me** filter (`required_for_me=true`): owed and not yet signed as a reader |
 
 `Service.Signers(users)` (`GET /api/groups/signers`) lists who can sign overall and per group, so the SOP page can count the people a choice of groups reaches before it is saved: everyone for no groups, else each member of the chosen groups once.
 
