@@ -16,7 +16,8 @@ Groups decide who has to sign which SOP, so a lab with several teams no longer a
 - The sidebar's About heading and the labels that open and close the menu on phones are now translated. Twelve languages showed them in English.
 - Long SOP titles stay readable on phones, because a status such as "release candidate" now sits below the title. When you add a member to a group, you can search people by name or email.
 - The Go backend in the arm64 image is now cross-compiled instead of built under emulation. The resulting program is the same.
-- Frontend dependencies are updated, including Svelte 5.60.2 and Vite 8.4.1. Dependabot now also watches the Go modules and the Docker base images, and CI checks the backend for data races and known vulnerabilities.
+- The image runs Node.js 26 instead of 22, and Caddy 2.11.8.
+- Dependencies are updated. The backend gets a newer SQLite driver (modernc.org/sqlite 1.64.0), AWS SDK for S3 backups, Resend client and golang.org/x/crypto 0.60.0. The frontend gets SvelteKit 3.5.0, Svelte 5.60.2, Vite 8.4.1 and isomorphic-dompurify 4.10.0. Dependabot now also watches the Go modules and the Docker base images, and CI checks the backend for data races and known vulnerabilities.
 
 ### Upgrading from 1.5.x
 
